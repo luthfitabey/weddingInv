@@ -36,6 +36,6 @@ Foreign key, unique constraint, dan index untuk status/lookup penting didefinisi
 
 ## Seeders
 
-`DatabaseSeeder` bersifat upsert untuk data katalog/permission. `DemoDataSeeder` hanya aktif di environment `local`/`testing`; production tidak membuat user demo. Untuk operator awal, gunakan `php artisan app:create-super-admin` setelah menjalankan seeder permission.
+`DatabaseSeeder` menyiapkan roles/permissions, katalog, CMS, dan settings dengan stable key; lihat [DATABASE_SEEDER.md](DATABASE_SEEDER.md) untuk urutan, environment variables, serta batasan data demo dan bootstrap operator. `DemoDataSeeder` hanya aktif di environment `local`/`testing`; production tidak membuat user demo.
 
 Hindari `migrate:fresh` pada database yang berisi data. Backup dan prosedur recovery dijelaskan di [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).

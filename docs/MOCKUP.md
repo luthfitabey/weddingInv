@@ -75,7 +75,7 @@ MySQL XAMPP harus aktif sebelum menjalankan migrasi atau server Laravel.
 
 ## Data demo lokal
 
-Jalankan `php artisan migrate --seed` untuk menyiapkan CMS dan data demo. Seeder bersifat idempotent dan menambahkan atau memperbarui baris demo tanpa menghapus data lain. Data demo hanya dibuat pada environment `local` atau `testing`.
+Jalankan `php artisan migrate --seed` untuk menyiapkan CMS dan data demo. Seeder menggunakan stable key dan tidak menghapus data; seeder katalog/CMS/demo memakai `firstOrCreate`, sehingga perubahan password/status akun demo maupun perubahan master data yang sudah ada tidak di-reset pada run berikutnya. Data demo—termasuk akun, transaksi, voucher, undangan, portofolio, testimoni, dan pesan kontak—hanya dibuat pada environment `local` atau `testing`. Lihat [DATABASE_SEEDER.md](DATABASE_SEEDER.md) untuk konfigurasi akun operator dan catatan production.
 
 Akun lokal yang dibuat untuk pemeriksaan:
 

@@ -32,6 +32,7 @@ The demo accounts/data are restricted to `local` and `testing`. Do not use the d
 
 - [Local installation (Windows/XAMPP)](docs/INSTALLATION.md)
 - [Database schema and migrations](docs/DATABASE.md)
+- [Database seeding and initial operator setup](docs/DATABASE_SEEDER.md)
 - [Roles and permissions](docs/ROLES_AND_PERMISSIONS.md)
 - [Checkout and payment flow](docs/PAYMENTS.md)
 - [Deployment checklist](docs/DEPLOYMENT.md)

@@ -72,18 +72,19 @@ npm --version
 
 Buka `http://127.0.0.1:8000`. Untuk Apache XAMPP, arahkan `DocumentRoot` ke folder `weddingInv\public`, aktifkan `mod_rewrite`, dan izinkan `.htaccess`. Jangan jadikan root repository sebagai document root.
 
-## Data demo
+## Data demo dan akun operator
 
-`DatabaseSeeder` menyiapkan roles, permissions, template, CMS, dan paket. `DemoDataSeeder` hanya membuat akun/transaksi demo pada environment `local` atau `testing`; ia berhenti pada environment lain. Kredensial demo yang tercantum di `docs/MOCKUP.md` hanya untuk lokal dan tidak boleh dipakai di deployment.
+`DatabaseSeeder` menyiapkan role/permission, katalog, CMS awal, dan pengaturan non-secret. Seeder memakai stable key agar aman dijalankan ulang tanpa menggandakan record atau mereset perubahan katalog/CMS yang sudah ada. `DemoDataSeeder` hanya membuat akun/transaksi demo pada environment `local` atau `testing`; data tersebut tidak dibuat di production. Detail daftar data dan perilaku idempotensi ada di [DATABASE_SEEDER.md](DATABASE_SEEDER.md).
 
-Untuk production, jalankan seeder katalog secara terpisah dari pembuatan operator awal:
+Untuk production, migrasikan dan isi data katalog tanpa demo, lalu pilih salah satu cara bootstrap operator:
 
 ```powershell
+php artisan migrate --force
 php artisan db:seed --force
 php artisan app:create-super-admin
 ```
 
-Command operator membutuhkan terminal interaktif; password dibaca secara tersembunyi, divalidasi, di-hash, dan tidak menerima password sebagai argument command.
+Command operator membutuhkan terminal interaktif; password dibaca secara tersembunyi, divalidasi, di-hash, dan tidak menerima password sebagai argument command. Alternatifnya, `UserSeeder` dapat membuat akun awal super-admin/admin/accounting dengan semua variabel `APP_SEED_*` terisi; gunakan hanya pada deployment tepercaya dan jangan commit nilainya. Jangan mengaktifkan environment `local` di production.
 
 ## Testing
 

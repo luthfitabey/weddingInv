@@ -142,3 +142,30 @@
 - Pint pada seluruh file PHP yang berubah di Batch 04 — lulus.
 - Blade: `php artisan view:cache` berhasil.
 - Composer: `composer validate --no-check-publish` — manifest valid.
+
+## Database Seeders & Initial Setup
+
+**Status: selesai.** Seeders dipisahkan per domain, aman dijalankan ulang, dan data demo dibatasi ke environment `local`/`testing`.
+
+### Implementasi
+
+- `DatabaseSeeder` mengatur urutan role/permission, optional operator accounts, kategori, template, paket, CMS, pengaturan, dan data demo.
+- Seeders katalog/CMS/settings menggunakan stable keys dan `firstOrCreate`, sehingga seed ulang tidak menggandakan record atau mereset perubahan yang sudah ada. Harga awal template/paket dapat dikonfigurasi melalui `APP_SEED_*`; nilai di `.env.example` dinyatakan sebagai contoh.
+- Role default memakai Spatie. Baseline admin/accounting diberikan saat role dibuat, assignment kustom existing dipertahankan, dan super-admin diberi seluruh permission web yang tersedia.
+- `UserSeeder` membutuhkan seluruh konfigurasi akun super-admin/admin/accounting ketika dipakai, memvalidasi password kuat dan email berbeda, meng-hash password, serta tidak mereset state akun. Seeder menolak menaikkan role user existing.
+- `DemoDataSeeder` tidak berjalan di production, mempertahankan password/status akun demo existing, memeriksa keberadaan katalog prasyarat, dan menggunakan data finansial demo idempotent. Chart of Accounts tetap dikelola migration ledger agar tidak dibuat ganda.
+- Menambahkan [DATABASE_SEEDER.md](DATABASE_SEEDER.md) dan memperbarui README, panduan instalasi, database, mockup, serta progress ini. Panduan mencakup bootstrap production, akun demo, harga contoh, dan halaman legal placeholder yang belum dipublikasikan.
+
+### Validasi
+
+- `php artisan test` — **83 test lulus, 602 assertion**; termasuk 7 test seeder untuk role/permission, cache/data kustom, akun awal, perlindungan promosi role, idempotensi, katalog, dan pengecualian demo production.
+- Pint untuk seluruh file PHP seeder terkait dan `DatabaseSeederTest` — lulus.
+- `composer validate --no-check-publish` — valid; hanya ada deprecation notice internal Composer untuk `$http_response_header`.
+- `php artisan migrate:status` — seluruh 12 migration berstatus `Ran`.
+- Pada database MySQL lokal `weddinginv`, `php artisan db:seed --force` dijalankan dua kali. Kedua run berhasil; jumlah baris tetap konsisten pada run kedua: 4 role, 18 permission, 5 template, 3 paket, 4 akun demo, 4 order/payment, 2 undangan, dan 1 jurnal pendapatan demo. Tidak ada akun environment-configured karena seluruh variabel tersebut kosong. Tidak menjalankan `migrate:fresh` atau `db:wipe`.
+
+### Batasan operasional
+
+- Data demo sekarang tersedia pada database lokal. Kredensial `Demo12345!` hanya untuk lingkungan lokal dan tidak boleh digunakan pada deployment.
+- Production membutuhkan bootstrap operator melalui command interaktif atau konfigurasi semua pasangan email/password awal; jangan commit atau meninggalkan password bootstrap di environment setelah setup.
+- Harga katalog contoh serta placeholder Terms/Privacy wajib ditinjau sebelum publikasi.

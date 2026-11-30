@@ -11,13 +11,17 @@ use App\Models\InvitationContent;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\PaymentLog;
+use App\Models\Portfolio;
 use App\Models\Template;
+use App\Models\Testimonial;
 use App\Models\User;
 use App\Models\UserTemplateAccess;
 use App\Models\Voucher;
+use App\Models\VoucherRedemption;
 use App\Services\FinancialLedgerService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Spatie\Permission\Models\Role;
 
 class DemoDataSeeder extends Seeder
@@ -38,13 +42,21 @@ class DemoDataSeeder extends Seeder
                 'classic-luxury',
             ])->get()->keyBy('slug');
             $packages = Package::query()->whereIn('slug', ['signature'])->get()->keyBy('slug');
+            $basicTemplate = $templates->get('minimalist-elegant');
+            $romanticTemplate = $templates->get('floral-romantic');
+            $premiumTemplate = $templates->get('classic-luxury');
+            $signature = $packages->get('signature');
 
-            $voucher = Voucher::query()->updateOrCreate(['code' => 'DEMO20'], [
+            if (! $basicTemplate || ! $romanticTemplate || ! $premiumTemplate || ! $signature) {
+                throw new RuntimeException('Run DatabaseSeeder before DemoDataSeeder so demo catalog records exist.');
+            }
+
+            $voucher = Voucher::query()->firstOrCreate(['code' => 'DEMO20'], [
                 'type' => 'fixed',
                 'value' => 20000,
                 'minimum_order' => 100000,
                 'quota' => 100,
-                'used_count' => 1,
+                'used_count' => 0,
                 'starts_at' => now()->subDay(),
                 'expires_at' => now()->addYear(),
                 'is_active' => true,
@@ -52,44 +64,58 @@ class DemoDataSeeder extends Seeder
 
             $orders = $this->seedOrders(
                 $users['user'],
-                $templates->get('minimalist-elegant'),
-                $templates->get('classic-luxury'),
+                $basicTemplate,
+                $premiumTemplate,
                 $voucher
             );
-            app(FinancialLedgerService::class)->recordRevenue(
-                $orders['paid'],
-                $orders['paid']->payment()->firstOrFail()
+            VoucherRedemption::query()->firstOrCreate(
+                ['order_id' => $orders['pending']->id],
+                [
+                    'voucher_id' => $voucher->id,
+                    'user_id' => $users['user']->id,
+                    'status' => 'reserved',
+                ]
             );
+            if ($orders['paid']->status === OrderStatus::Paid
+                && $orders['paid']->payment()->firstOrFail()->status === PaymentStatus::Paid) {
+                app(FinancialLedgerService::class)->recordRevenue(
+                    $orders['paid'],
+                    $orders['paid']->payment()->firstOrFail()
+                );
+            }
 
-            UserTemplateAccess::query()->updateOrCreate(
-                ['user_id' => $users['user']->id, 'template_id' => $templates->get('minimalist-elegant')->id],
+            UserTemplateAccess::query()->firstOrCreate(
+                ['user_id' => $users['user']->id, 'template_id' => $basicTemplate->id],
                 ['order_id' => $orders['paid']->id, 'activated_at' => now()->subDays(3)]
             );
-            UserTemplateAccess::query()->updateOrCreate(
-                ['user_id' => $users['user']->id, 'template_id' => $templates->get('floral-romantic')->id],
+            UserTemplateAccess::query()->firstOrCreate(
+                ['user_id' => $users['user']->id, 'template_id' => $romanticTemplate->id],
                 ['order_id' => null, 'activated_at' => now()->subDays(2)]
             );
 
-            $signature = $packages->get('signature');
-            DB::table('user_package_subscriptions')->updateOrInsert(
-                [
+            $subscription = DB::table('user_package_subscriptions')->where([
+                'user_id' => $users['user']->id,
+                'package_id' => $signature->id,
+                'order_id' => $orders['paid']->id,
+            ])->exists();
+            if (! $subscription) {
+                DB::table('user_package_subscriptions')->insert([
                     'user_id' => $users['user']->id,
                     'package_id' => $signature->id,
                     'order_id' => $orders['paid']->id,
-                ],
-                [
                     'started_at' => now()->subDays(3),
                     'expires_at' => now()->addDays(27),
                     'created_at' => now()->subDays(3),
                     'updated_at' => now(),
-                ]
-            );
+                ]);
+            }
 
             $this->seedInvitations(
                 $users['user'],
-                $templates->get('minimalist-elegant'),
-                $templates->get('floral-romantic')
+                $basicTemplate,
+                $romanticTemplate
             );
+            $this->seedPortfolioAndTestimonials();
             $this->seedContactMessages();
         });
     }
@@ -107,18 +133,22 @@ class DemoDataSeeder extends Seeder
             'accounting' => ['Demo Accounting', 'demo.accounting@example.test'],
             'user' => ['Demo User', 'demo.user@example.test'],
         ] as $roleName => [$name, $email]) {
-            $role = Role::findOrCreate($roleName);
-            $user = User::query()->updateOrCreate(
+            $role = Role::findOrCreate($roleName, 'web');
+            $user = User::query()->firstOrCreate(
                 ['email' => $email],
                 [
                     'name' => $name,
                     'whatsapp' => '+62 812 0000 0000',
-                    'email_verified_at' => now(),
-                    'is_active' => true,
                     'password' => 'Demo12345!',
+                    'is_active' => true,
                 ]
             );
-            $user->syncRoles([$role]);
+            if ($user->wasRecentlyCreated) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
+            if (! $user->hasRole($role)) {
+                $user->assignRole($role);
+            }
             $users[$roleName] = $user;
         }
 
@@ -200,7 +230,7 @@ class DemoDataSeeder extends Seeder
         $orders = [];
 
         foreach ($rows as $key => $row) {
-            $order = Order::query()->updateOrCreate(
+            $order = Order::query()->firstOrCreate(
                 ['invoice_number' => $row['invoice_number']],
                 [
                     'user_id' => $user->id,
@@ -215,7 +245,7 @@ class DemoDataSeeder extends Seeder
                 ]
             );
 
-            $order->items()->updateOrCreate(
+            $order->items()->firstOrCreate(
                 ['template_id' => $row['template']->id],
                 [
                     'name' => $row['template']->name,
@@ -224,7 +254,7 @@ class DemoDataSeeder extends Seeder
                 ]
             );
 
-            $payment = $order->payments()->updateOrCreate(
+            $payment = $order->payments()->firstOrCreate(
                 ['order_id' => $order->id],
                 [
                     'method' => $row['method'],
@@ -237,7 +267,7 @@ class DemoDataSeeder extends Seeder
                 ]
             );
 
-            PaymentLog::query()->updateOrCreate(
+            PaymentLog::query()->firstOrCreate(
                 ['idempotency_key' => 'demo-'.$key.'-'.$order->id],
                 [
                     'payment_id' => $payment->id,
@@ -261,7 +291,7 @@ class DemoDataSeeder extends Seeder
 
     private function seedInvitations(User $user, Template $publishedTemplate, Template $draftTemplate): void
     {
-        $published = Invitation::query()->updateOrCreate(
+        $published = Invitation::query()->firstOrCreate(
             ['slug' => 'demo-aditya-kirana'],
             [
                 'user_id' => $user->id,
@@ -273,7 +303,7 @@ class DemoDataSeeder extends Seeder
                 'published_at' => now()->subDays(3),
             ]
         );
-        $draft = Invitation::query()->updateOrCreate(
+        $draft = Invitation::query()->firstOrCreate(
             ['slug' => 'demo-nabila-reza'],
             [
                 'user_id' => $user->id,
@@ -310,7 +340,7 @@ class DemoDataSeeder extends Seeder
         ];
 
         foreach ($eventData as $index => $event) {
-            $published->events()->updateOrCreate(
+            $published->events()->firstOrCreate(
                 ['name' => $event['name']],
                 $event + ['sort_order' => $index]
             );
@@ -320,7 +350,7 @@ class DemoDataSeeder extends Seeder
             ['title' => 'Pertemuan Pertama', 'date_label' => '2019', 'body' => 'Kami bertemu dalam sebuah acara sederhana dan bertukar cerita hingga larut malam.'],
             ['title' => 'Berjanji Bersama', 'date_label' => '2025', 'body' => 'Dengan penuh keyakinan, kami memutuskan melangkah menuju babak baru.'],
         ] as $index => $story) {
-            $published->stories()->updateOrCreate(
+            $published->stories()->firstOrCreate(
                 ['title' => $story['title']],
                 $story + ['image_path' => null, 'sort_order' => $index]
             );
@@ -332,17 +362,17 @@ class DemoDataSeeder extends Seeder
             'Hangatnya Hari',
             'Langkah Kita',
         ] as $index => $caption) {
-            $published->galleries()->updateOrCreate(
+            $published->galleries()->firstOrCreate(
                 ['caption' => $caption],
                 ['path' => 'mockup-assets/pattern.svg', 'sort_order' => $index]
             );
         }
 
-        $published->giftAccounts()->updateOrCreate(
+        $published->giftAccounts()->firstOrCreate(
             ['type' => 'bank', 'provider_name' => 'BCA'],
             ['account_number' => '1234567890', 'account_name' => 'Aditya Prasetyo', 'qris_path' => null]
         );
-        $published->giftAccounts()->updateOrCreate(
+        $published->giftAccounts()->firstOrCreate(
             ['type' => 'qris', 'provider_name' => 'QRIS'],
             ['account_number' => '-', 'account_name' => 'Aditya & Kirana', 'qris_path' => null]
         );
@@ -370,13 +400,13 @@ class DemoDataSeeder extends Seeder
                 'seo_description' => 'Undangan pernikahan Aditya dan Kirana.',
             ],
         ] as $tab => $data) {
-            InvitationContent::query()->updateOrCreate(
+            InvitationContent::query()->firstOrCreate(
                 ['invitation_id' => $published->id, 'tab' => $tab],
                 ['data' => $data]
             );
         }
 
-        $draft->contents()->updateOrCreate(
+        $draft->contents()->firstOrCreate(
             ['tab' => 'data-utama'],
             ['data' => ['title' => $draft->title, 'event_type' => $draft->event_type, 'guest_name' => $draft->guest_name]]
         );
@@ -388,9 +418,33 @@ class DemoDataSeeder extends Seeder
             ['Nadya Putri', 'nadya@example.test', 'Paket Signature', 'Saya ingin mengetahui fitur paket Signature.', 'new'],
             ['Raka Pratama', 'raka@example.test', 'Bantuan template', 'Bagaimana cara mengganti template undangan?', 'replied'],
         ] as [$name, $email, $subject, $message, $status]) {
-            ContactMessage::query()->updateOrCreate(
+            ContactMessage::query()->firstOrCreate(
                 ['email' => $email, 'subject' => $subject],
                 ['name' => $name, 'message' => $message, 'status' => $status]
+            );
+        }
+    }
+
+    private function seedPortfolioAndTestimonials(): void
+    {
+        foreach ([
+            ['Rania & Bima', 'Wedding'],
+            ['Nabila & Reza', 'Wedding'],
+            ['Ayu & Dimas', 'Lamaran'],
+        ] as $sortOrder => [$title, $eventType]) {
+            Portfolio::query()->firstOrCreate(
+                ['title' => $title],
+                ['event_type' => $eventType, 'is_active' => true, 'sort_order' => $sortOrder]
+            );
+        }
+
+        foreach ([
+            ['Pasangan Elora', 'Prosesnya sangat mudah. Undangannya terasa personal dan elegan.'],
+            ['Pengguna Elora', 'Kami bisa membagikannya ke seluruh keluarga hanya dengan satu tautan.'],
+        ] as $sortOrder => [$name, $quote]) {
+            Testimonial::query()->firstOrCreate(
+                ['name' => $name],
+                ['quote' => $quote, 'is_active' => true, 'sort_order' => $sortOrder]
             );
         }
     }

@@ -169,3 +169,37 @@
 - Data demo sekarang tersedia pada database lokal. Kredensial `Demo12345!` hanya untuk lingkungan lokal dan tidak boleh digunakan pada deployment.
 - Production membutuhkan bootstrap operator melalui command interaktif atau konfigurasi semua pasangan email/password awal; jangan commit atau meninggalkan password bootstrap di environment setelah setup.
 - Harga katalog contoh serta placeholder Terms/Privacy wajib ditinjau sebelum publikasi.
+
+## Batch 01 — Public Launch Foundation Fix
+
+**Status: selesai untuk ruang lingkup batch ini.** Tidak ada redesign landing page dan tidak ada implementasi checkout paket.
+
+### Perbaikan
+
+- Menyamakan brand default aplikasi, environment example, CMS defaults, layout publik/dashboard/admin, SEO fallback, email sender fallback, dan seed data menjadi **Elea's Invitation**. Pengaturan admin hanya menerima nama brand kanonis; migration data hanya memperbarui nilai lama yang persis cocok, bukan pengaturan kustom.
+- `/terms` dan `/privacy` selalu menampilkan halaman publik. Konten yang belum dipublikasikan atau masih berupa marker draf tidak ditampilkan sebagai kebijakan resmi; consent registrasi menjelaskan status draf. Admin tidak dapat memublikasikan marker draf. Sitemap memasukkan hanya halaman CMS yang dapat diakses publik.
+- Tombol detail template menggunakan route preview berdasarkan registry key yang valid dan route checkout template yang sudah tersedia. Preview tanpa registry key ditandai belum tersedia, bukan menghasilkan URL rusak. Login dan penyelesaian verifikasi mempertahankan URL checkout yang dimaksud.
+- Harga paket memberi tahu pengguna bahwa pembelian online belum tersedia dan mengarahkan ke katalog template. Rancangan package checkout yang belum mengasumsikan aturan komersial dicatat di [PACKAGE_CHECKOUT_DESIGN.md](PACKAGE_CHECKOUT_DESIGN.md).
+- Halaman kontak membaca email dan WhatsApp dari Website Settings, membentuk tautan `wa.me` untuk nomor yang valid, serta menyembunyikan nilai kosong/tidak valid dan mengizinkan email kontak kosong di admin.
+- Voucher yang pernah memiliki redemption atau nilai penggunaan akan dinonaktifkan saat penghapusan diminta. Voucher tanpa penggunaan dapat dihapus. Migration baru membatasi penghapusan voucher di level foreign key agar redemption historis tidak terhapus secara cascade.
+
+### File dan migration utama
+
+- Public/legal: `app/Http/Controllers/PublicController.php`, `app/Services/PublicCmsService.php`, `resources/views/public/page.blade.php`, `routes/web.php`, dan `resources/views/mockup/public/auth-register.blade.php`.
+- Checkout/contact/brand: `resources/views/public/template-detail.blade.php`, `resources/views/public/pricing.blade.php`, `app/Http/Controllers/ContactController.php`, `app/Http/Controllers/AuthController.php`, konfigurasi aplikasi/mail/session/cache, layout, seeders, dan `.env.example`.
+- Voucher: `app/Http/Controllers/AdminCommerceController.php` dan migration `2026_12_01_090000_restrict_voucher_redemption_deletion.php`.
+- Data lama: migration `2026_12_01_091000_standardize_public_brand_and_legal_drafts.php` memperbarui nilai brand legacy yang exact-match serta mengembalikan starter legal copy exact-match ke status unpublished.
+
+### Validasi
+
+- Feature tests terarah: `php artisan test --filter='PublicCmsTest|AdminManagementTest'` — 20 test lulus, 136 assertion.
+- Suite penuh pada SQLite in-memory (`phpunit.xml`): `php artisan test` — 89 test lulus, 649 assertion, tanpa failure; runner melaporkan satu test risky.
+- `php artisan view:cache` berhasil dan compiled views dibersihkan sesudahnya.
+- Test hanya memigrasikan database SQLite in-memory. Database development tidak dimigrasikan atau dihapus.
+
+### Belum selesai dan dependency berikutnya
+
+- Legal copy final harus ditinjau/disetujui pemilik sebelum kedua halaman dapat dipublikasikan; saat ini status draf sengaja terlihat.
+- Package checkout tetap belum tersedia. Sebelum implementasi diperlukan keputusan durasi/renewal, definisi kuota, entitlement saat kedaluwarsa, promosi, voucher, refund, dan akses fitur. Tabel subscription saat ini belum ditegakkan oleh service entitlement.
+- Preview tidak tersedia untuk template tanpa registry key yang terdaftar.
+- Tidak ada dependensi package checkout untuk integrasi CMS/contact/template-preview dalam batch berikutnya; gunakan `PACKAGE_CHECKOUT_DESIGN.md` sebagai prasyarat terpisah sebelum CTA pembelian paket ditambahkan.

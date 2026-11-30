@@ -44,7 +44,7 @@ class InvitationRenderer
         $invitation['gift_accounts'] = $invitation['gift_accounts'] ?? [];
         $invitation['seo'] = array_merge([
             'title' => $invitation['title'],
-            'description' => 'Undangan digital Elora Invitation.',
+            'description' => "Undangan digital Elea's Invitation.",
             'og_image' => null,
         ], $invitation['seo'] ?? []);
 

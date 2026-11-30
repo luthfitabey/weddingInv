@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Page;
 use App\Models\Template;
 use App\Services\PublicCmsService;
 use Illuminate\View\View;
@@ -64,9 +65,22 @@ class PublicController extends Controller
 
     public function page(string $slug): View
     {
-        $page = $this->cms->page($slug);
-        abort_if($page === null, 404);
+        $legalSlug = in_array($slug, ['terms', 'privacy'], true);
+        $page = $this->cms->page($slug, $legalSlug);
+        abort_if($page === null && ! $legalSlug, 404);
 
-        return view('public.page', ['page' => $page]);
+        $legalTitles = [
+            'terms' => 'Syarat dan Ketentuan',
+            'privacy' => 'Kebijakan Privasi',
+        ];
+        $isPublished = (bool) $page?->is_published
+            && ! ($legalSlug && trim((string) $page?->content) === Page::LEGAL_DRAFT_PLACEHOLDER);
+
+        return view('public.page', [
+            'page' => $page,
+            'isPublished' => $isPublished,
+            'isPreview' => false,
+            'legalTitle' => $legalTitles[$slug] ?? null,
+        ]);
     }
 }

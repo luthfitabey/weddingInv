@@ -203,7 +203,7 @@ class AccountingAndSuperAdminTest extends TestCase
         $accountant = $this->withRole('accounting');
         $this->actingAs($accountant)->post(route('accounting.withdrawals.store'), [
             'amount' => 100000,
-            'bank_name' => 'Bank Elora',
+            'bank_name' => 'Bank Test',
             'account_name' => 'Accounting',
             'bank_account_number' => '1234567890',
             'request_note' => 'Pencairan rutin',
@@ -216,7 +216,7 @@ class AccountingAndSuperAdminTest extends TestCase
         $this->from(route('accounting.withdrawals.index'))->actingAs($accountant)
             ->post(route('accounting.withdrawals.store'), [
                 'amount' => 50000,
-                'bank_name' => 'Bank Elora',
+                'bank_name' => 'Bank Test',
                 'account_name' => 'Accounting',
                 'bank_account_number' => '1234567890',
             ])->assertSessionHasErrors('amount');
@@ -237,7 +237,7 @@ class AccountingAndSuperAdminTest extends TestCase
 
         $this->actingAs($accountant)->post(route('accounting.withdrawals.store'), [
             'amount' => 40000,
-            'bank_name' => 'Bank Elora',
+            'bank_name' => 'Bank Test',
             'account_name' => 'Accounting',
             'bank_account_number' => '1234567890',
         ])->assertRedirect();

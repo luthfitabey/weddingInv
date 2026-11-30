@@ -122,7 +122,12 @@ class AdminCmsController extends Controller
 
     public function previewPage(Page $page): View
     {
-        return view('public.page', ['page' => $page]);
+        return view('public.page', [
+            'page' => $page,
+            'isPublished' => false,
+            'isPreview' => true,
+            'legalTitle' => null,
+        ]);
     }
 
     public function settings(): View
@@ -146,8 +151,8 @@ class AdminCmsController extends Controller
     public function updateSettings(Request $request): RedirectResponse
     {
         $attributes = $request->validate([
-            'brand_name' => ['required', 'string', 'max:150'],
-            'contact_email' => ['required', 'email', 'max:255'],
+            'brand_name' => ['required', Rule::in(["Elea's Invitation"])],
+            'contact_email' => ['nullable', 'email', 'max:255'],
             'whatsapp' => ['nullable', 'string', 'max:30'],
             'phone' => ['nullable', 'string', 'max:30'],
             'facebook' => ['nullable', 'url', 'max:255'],
@@ -164,7 +169,7 @@ class AdminCmsController extends Controller
         ]);
         $values = [
             'brand.name' => $attributes['brand_name'],
-            'brand.contact_email' => $attributes['contact_email'],
+            'brand.contact_email' => $attributes['contact_email'] ?? '',
             'brand.whatsapp' => $attributes['whatsapp'] ?? '',
             'brand.phone' => $attributes['phone'] ?? '',
             'brand.facebook' => $attributes['facebook'] ?? '',
@@ -256,6 +261,16 @@ class AdminCmsController extends Controller
             default => throw ValidationException::withMessages(['resource' => 'Jenis konten tidak didukung.']),
         };
         $attributes = $request->validate($rules);
+        if (
+            $resource === 'pages'
+            && in_array($attributes['slug'], ['terms', 'privacy'], true)
+            && $request->boolean('is_published')
+            && trim($attributes['content']) === Page::LEGAL_DRAFT_PLACEHOLDER
+        ) {
+            throw ValidationException::withMessages([
+                'content' => 'Ganti teks draf dengan dokumen yang telah ditinjau sebelum memublikasikannya.',
+            ]);
+        }
         if (in_array($resource, ['banners', 'portfolios', 'testimonials'], true)) {
             $attributes['is_active'] = $request->boolean('is_active');
         }

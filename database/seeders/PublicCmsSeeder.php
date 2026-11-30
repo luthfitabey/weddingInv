@@ -36,11 +36,11 @@ class PublicCmsSeeder extends Seeder
         foreach ([
             'terms' => [
                 'title' => 'Syarat dan Ketentuan',
-                'content' => 'Lengkapi dan tinjau dokumen ini sebelum dipublikasikan.',
+                'content' => Page::LEGAL_DRAFT_PLACEHOLDER,
             ],
             'privacy' => [
                 'title' => 'Kebijakan Privasi',
-                'content' => 'Lengkapi dan tinjau dokumen ini sebelum dipublikasikan.',
+                'content' => Page::LEGAL_DRAFT_PLACEHOLDER,
             ],
         ] as $slug => $page) {
             Page::query()->firstOrCreate(

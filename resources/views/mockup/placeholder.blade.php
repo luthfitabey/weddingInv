@@ -1,6 +1,6 @@
 @extends('layouts.public')
 
-@section('title', $title.' - Elora Mockup')
+@section('title', $title." - Elea's Invitation Mockup")
 
 @section('content')
 <section class="mockup-placeholder-section">

@@ -106,7 +106,7 @@ class PublicInvitationController extends Controller
             'theme' => $contents->get('pengaturan-tampilan')?->data['theme'] ?? [],
             'seo' => [
                 'title' => $seo['seo_title'] ?? $invitation->title,
-                'description' => $seo['seo_description'] ?? 'Undangan digital Elora Invitation.',
+                'description' => $seo['seo_description'] ?? "Undangan digital Elea's Invitation.",
                 'og_image' => null,
             ],
         ]);

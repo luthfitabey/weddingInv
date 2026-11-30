@@ -374,7 +374,7 @@ class AccountingController extends Controller
         return response()->streamDownload(function () use ($spreadsheet): void {
             (new Xlsx($spreadsheet))->save('php://output');
             $spreadsheet->disconnectWorksheets();
-        }, 'elora-'.$type.'-'.$filters['from'].'-'.$filters['to'].'.xlsx', [
+        }, 'elea-'.$type.'-'.$filters['from'].'-'.$filters['to'].'.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }

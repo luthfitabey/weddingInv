@@ -14,7 +14,7 @@ class WebsiteSettingsSeeder extends Seeder
      */
     public function run(): void
     {
-        $brandName = (string) config('seeding.brand_name', "Elora's Invitation");
+        $brandName = (string) config('seeding.brand_name', "Elea's Invitation");
         $settings = [
             'brand.name' => $brandName,
             'brand.contact_email' => '',

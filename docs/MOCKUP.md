@@ -1,4 +1,4 @@
-# Mockup Frontend Elora Invitation
+# Mockup Frontend Elea's Invitation
 
 ## Status
 

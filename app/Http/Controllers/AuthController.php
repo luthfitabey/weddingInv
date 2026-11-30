@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
@@ -26,7 +27,13 @@ class AuthController extends Controller
 
     public function showRegister(): View
     {
-        return view('mockup.public.auth-register');
+        $legalPagesPublished = Page::query()
+            ->whereIn('slug', ['terms', 'privacy'])
+            ->where('is_published', true)
+            ->where('content', '!=', Page::LEGAL_DRAFT_PLACEHOLDER)
+            ->count() === 2;
+
+        return view('mockup.public.auth-register', compact('legalPagesPublished'));
     }
 
     public function showForgotPassword(): View
@@ -106,7 +113,7 @@ class AuthController extends Controller
         RateLimiter::clear($key);
         $request->session()->regenerate();
 
-        return redirect()->route('dashboard');
+        return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request): RedirectResponse

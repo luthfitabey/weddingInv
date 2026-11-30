@@ -29,7 +29,7 @@ npm --version
 4. Atur `.env` untuk lokal. Contoh MySQL XAMPP:
 
    ```dotenv
-   APP_NAME="Elora's Invitation"
+   APP_NAME="Elea's Invitation"
    APP_ENV=local
    APP_DEBUG=true
    APP_URL=http://127.0.0.1:8000

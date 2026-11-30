@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'brand_name' => env('APP_BRAND_NAME', "Elora's Invitation"),
+    'brand_name' => env('APP_BRAND_NAME', "Elea's Invitation"),
 
     'initial_users' => [
         'super-admin' => [

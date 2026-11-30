@@ -439,8 +439,8 @@ class DemoDataSeeder extends Seeder
         }
 
         foreach ([
-            ['Pasangan Elora', 'Prosesnya sangat mudah. Undangannya terasa personal dan elegan.'],
-            ['Pengguna Elora', 'Kami bisa membagikannya ke seluruh keluarga hanya dengan satu tautan.'],
+            ['Pasangan Elea', 'Prosesnya sangat mudah. Undangannya terasa personal dan elegan.'],
+            ['Pengguna Elea', 'Kami bisa membagikannya ke seluruh keluarga hanya dengan satu tautan.'],
         ] as $sortOrder => [$name, $quote]) {
             Testimonial::query()->firstOrCreate(
                 ['name' => $name],

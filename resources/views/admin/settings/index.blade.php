@@ -6,8 +6,8 @@
 <div class="card"><div class="card-header"><h3 class="card-title">Brand, Kontak, Sosial, SEO &amp; Pembayaran</h3></div><form method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data" class="card-body">
     @csrf @method('PUT')
     <div class="form-row">
-        <div class="form-group col-md-6"><label>Nama brand</label><input class="form-control" name="brand_name" value="{{ old('brand_name', $settings['brand.name'] ?? 'Elora Invitation') }}" required></div>
-        <div class="form-group col-md-6"><label>Email kontak</label><input class="form-control" type="email" name="contact_email" value="{{ old('contact_email', $settings['brand.contact_email'] ?? '') }}" required></div>
+        <div class="form-group col-md-6"><label>Nama brand</label><input class="form-control" name="brand_name" value="{{ old('brand_name', $settings['brand.name'] ?? "Elea's Invitation") }}" readonly required></div>
+        <div class="form-group col-md-6"><label>Email kontak (opsional)</label><input class="form-control" type="email" name="contact_email" value="{{ old('contact_email', $settings['brand.contact_email'] ?? '') }}"></div>
         <div class="form-group col-md-6"><label>WhatsApp</label><input class="form-control" name="whatsapp" value="{{ old('whatsapp', $settings['brand.whatsapp'] ?? '') }}"></div>
         <div class="form-group col-md-6"><label>Telepon</label><input class="form-control" name="phone" value="{{ old('phone', $settings['brand.phone'] ?? '') }}"></div>
         <div class="form-group col-md-4"><label>Facebook URL</label><input class="form-control" type="url" name="facebook" value="{{ old('facebook', $settings['brand.facebook'] ?? '') }}"></div>

@@ -19,6 +19,7 @@ use App\Http\Controllers\PublicInvitationController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TemplatePreviewController;
 use App\Http\Controllers\UserInvitationController;
+use App\Models\Page;
 use App\Models\Template;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Route;
@@ -60,7 +61,7 @@ Route::get('/email/verify', [AuthController::class, 'verificationNotice'])
 Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
     $request->fulfill();
 
-    return redirect()->route('dashboard')->with('status', 'Email berhasil diverifikasi.');
+    return redirect()->intended(route('dashboard'))->with('status', 'Email berhasil diverifikasi.');
 })->middleware(['auth', 'signed', 'throttle:6,1'])->name('verification.verify');
 Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
     ->middleware(['auth', 'throttle:6,1'])->name('verification.send');
@@ -82,7 +83,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 });
 
-Route::get('/robots.txt', fn () => response("# Elora Invitation\nUser-agent: *\nAllow: /\nSitemap: ".url('/sitemap.xml')."\n", 200, ['Content-Type' => 'text/plain']));
+Route::get('/robots.txt', fn () => response("# Elea's Invitation\nUser-agent: *\nAllow: /\nSitemap: ".url('/sitemap.xml')."\n", 200, ['Content-Type' => 'text/plain']));
 
 Route::post('/webhooks/midtrans', MidtransWebhookController::class)->name('webhooks.midtrans');
 
@@ -270,16 +271,24 @@ Route::get('/sitemap.xml', function () {
         url('/portfolio'),
         url('/faq'),
         url('/contact'),
-        url('/terms'),
-        url('/privacy'),
+        url('/how-to'),
     ];
+
+    foreach (Page::query()->where('is_published', true)
+        ->where(function ($query) {
+            $query->whereNotIn('slug', ['terms', 'privacy'])
+                ->orWhere('content', '!=', Page::LEGAL_DRAFT_PLACEHOLDER);
+        })
+        ->pluck('slug') as $slug) {
+        $urls[] = url(in_array($slug, ['terms', 'privacy'], true) ? '/'.$slug : '/pages/'.$slug);
+    }
 
     foreach (Template::query()->where('is_active', true)->pluck('slug') as $slug) {
         $urls[] = url('/templates/'.$slug);
     }
 
     $xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-    foreach ($urls as $url) {
+    foreach (array_unique($urls) as $url) {
         $xml .= '<url><loc>'.e($url).'</loc><changefreq>weekly</changefreq></url>';
     }
     $xml .= '</urlset>';

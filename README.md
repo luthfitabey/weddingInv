@@ -1,4 +1,4 @@
-# Elora's Invitation
+# Elea's Invitation
 
 Laravel application for digital invitations: public template catalogue, user accounts, invitation editor, guest/RSVP tools, checkout, admin, accounting, and super-admin tools.
 

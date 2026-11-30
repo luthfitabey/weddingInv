@@ -13,7 +13,7 @@ class VoucherFactory extends Factory
     public function definition(): array
     {
         return [
-            'code' => fake()->unique()->bothify('ELORA##'),
+            'code' => fake()->unique()->bothify('ELEA##'),
             'type' => 'fixed',
             'value' => 20000,
             'minimum_order' => 100000,

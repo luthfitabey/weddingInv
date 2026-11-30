@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', 'Elora Invitation')
+@section('title', "Elea's Invitation")
 @section('content')
     @include('mockup.public.partials.hero')
     @include('mockup.public.partials.stats')

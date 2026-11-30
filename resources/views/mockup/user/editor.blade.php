@@ -41,7 +41,7 @@
                         <label>Warna Utama<input class="form-control form-control-color" type="color" value="#b08d57" disabled></label>
                         <label>Font Judul<select class="form-control" disabled><option>Cormorant Garamond</option><option>DM Serif Display</option></select></label>
                     @elseif($index === 13)
-                        <label>URL Undangan<div class="url-field"><span>elora.id/</span><input class="form-control" value="{{ $invitation->slug }}" disabled></div></label>
+                        <label>URL Undangan<div class="url-field"><span>elea.id/</span><input class="form-control" value="{{ $invitation->slug }}" disabled></div></label>
                         <label>Judul SEO<input class="form-control" value="{{ $invitation->title }}" disabled></label>
                     @else
                         <div class="mockup-field-list"><label>Nama atau isi utama<input class="form-control" value="{{ $tab }}" disabled></label><label>Catatan tambahan<textarea class="form-control" rows="4" disabled></textarea></label></div>

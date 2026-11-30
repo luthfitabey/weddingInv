@@ -9,6 +9,7 @@ use App\Models\AdminActivityLog;
 use App\Models\Invitation;
 use App\Models\Order;
 use App\Models\Package;
+use App\Models\Page;
 use App\Models\Setting;
 use App\Models\Template;
 use App\Models\TemplateCategory;
@@ -150,7 +151,7 @@ class AdminManagementTest extends TestCase
         $this->assertSame(149000, $templateOrder->items->first()->product_snapshot['subtotal']);
 
         $this->post(route('admin.vouchers.store'), [
-            'code' => 'elora50', 'type' => 'percentage', 'value' => 50,
+            'code' => 'elea50', 'type' => 'percentage', 'value' => 50,
             'minimum_order' => 0, 'maximum_discount' => 10000, 'quota' => 1,
             'per_user_limit' => 1, 'starts_at' => now()->subDay()->format('Y-m-d H:i:s'),
             'expires_at' => now()->addDay()->format('Y-m-d H:i:s'),
@@ -158,19 +159,27 @@ class AdminManagementTest extends TestCase
             'eligible_categories_present' => 1, 'eligible_category_ids' => [$category->id],
             'is_active' => 1,
         ])->assertRedirect();
-        $voucher = Voucher::query()->where('code', 'ELORA50')->firstOrFail();
+        $voucher = Voucher::query()->where('code', 'ELEA50')->firstOrFail();
         $user = $this->user();
-        $order = app(OrderService::class)->create($user->id, $template->slug, 'elora50');
+        $order = app(OrderService::class)->create($user->id, $template->slug, 'elea50');
         $this->assertSame(10000, $order->discount);
         $this->assertSame(0, $voucher->fresh()->used_count);
         $this->assertSame('reserved', VoucherRedemption::query()->where('order_id', $order->id)->value('status'));
 
         try {
-            app(OrderService::class)->create($user->id, $template->slug, 'ELORA50');
+            app(OrderService::class)->create($user->id, $template->slug, 'ELEA50');
             $this->fail('The per-user/global voucher quota must block a second reservation.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('voucher', $exception->errors());
         }
+
+        $this->actingAs($admin)->delete(route('admin.vouchers.destroy', $voucher))->assertRedirect();
+        $this->assertDatabaseHas('vouchers', ['id' => $voucher->id, 'is_active' => false]);
+        $this->assertDatabaseHas('voucher_redemptions', ['order_id' => $order->id, 'voucher_id' => $voucher->id]);
+
+        $unusedVoucher = Voucher::factory()->create();
+        $this->delete(route('admin.vouchers.destroy', $unusedVoucher))->assertRedirect();
+        $this->assertDatabaseMissing('vouchers', ['id' => $unusedVoucher->id]);
     }
 
     public function test_manual_payment_proof_is_private_and_verification_is_single_use(): void
@@ -215,23 +224,44 @@ class AdminManagementTest extends TestCase
         $this->get(route('public.home'))->assertOk();
 
         $this->put(route('admin.settings.update'), [
-            'brand_name' => 'Elora Test',
+            'brand_name' => "Elea's Invitation",
             'contact_email' => 'hello@example.test',
             'whatsapp' => '+628123456789',
             'phone' => '',
             'facebook' => '',
             'instagram' => '',
             'tiktok' => '',
-            'mail_from_name' => 'Elora',
+            'mail_from_name' => "Elea's Invitation",
             'mail_from_address' => 'mailer@example.test',
-            'seo_title' => 'Elora Test SEO',
+            'seo_title' => 'Elea Test SEO',
             'seo_description' => 'Deskripsi SEO.',
             'payment_methods' => ['manual'],
         ])->assertRedirect();
         $this->get(route('admin.settings.index'))->assertOk()->assertDontSee('never-render-this-secret');
-        $this->assertDatabaseHas('settings', ['key' => 'brand.name', 'value' => 'Elora Test']);
+        $this->assertDatabaseHas('settings', ['key' => 'brand.name', 'value' => "Elea's Invitation"]);
+        $this->put(route('admin.settings.update'), ['brand_name' => 'Other Brand'])->assertSessionHasErrors('brand_name');
         $this->assertGreaterThanOrEqual(2, AdminActivityLog::query()->where('actor_id', $admin->id)->count());
         $this->get(route('admin.audit.index'))->assertOk()->assertSee('admin.cms.store');
+    }
+
+    public function test_admin_cannot_publish_the_unreviewed_legal_draft_placeholder(): void
+    {
+        $admin = $this->admin();
+        $page = Page::query()->create([
+            'title' => 'Syarat dan Ketentuan',
+            'slug' => 'terms',
+            'content' => Page::LEGAL_DRAFT_PLACEHOLDER,
+            'is_published' => false,
+        ]);
+
+        $this->actingAs($admin)->put(route('admin.cms.update', ['resource' => 'pages', 'id' => $page->id]), [
+            'title' => $page->title,
+            'slug' => $page->slug,
+            'content' => Page::LEGAL_DRAFT_PLACEHOLDER,
+            'is_published' => 1,
+        ])->assertSessionHasErrors('content');
+
+        $this->assertFalse($page->fresh()->is_published);
     }
 
     private function admin(): User

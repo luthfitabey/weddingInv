@@ -103,9 +103,25 @@ class AdminCommerceController extends Controller
 
     public function destroyVoucher(Voucher $voucher): RedirectResponse
     {
-        $voucher->delete();
+        $deleted = DB::transaction(function () use ($voucher): bool {
+            $lockedVoucher = Voucher::query()->whereKey($voucher->id)->lockForUpdate()->firstOrFail();
+            $hasRedemptions = $lockedVoucher->redemptions()->exists();
 
-        return back()->with('success', 'Voucher berhasil dihapus.');
+            if ($lockedVoucher->used_count > 0 || $hasRedemptions) {
+                $lockedVoucher->update(['is_active' => false]);
+
+                return false;
+            }
+
+            $lockedVoucher->delete();
+
+            return true;
+        });
+
+        return back()->with(
+            'success',
+            $deleted ? 'Voucher yang belum digunakan berhasil dihapus.' : 'Voucher dinonaktifkan; riwayat penukaran tetap tersimpan.'
+        );
     }
 
     public function transactions(Request $request): View

@@ -98,9 +98,15 @@ class PublicCmsService
         return Template::query()->with('category')->where('slug', $slug)->where('is_active', true)->first();
     }
 
-    public function page(string $slug): ?Page
+    public function page(string $slug, bool $includeUnpublished = false): ?Page
     {
-        return Page::query()->where('slug', $slug)->where('is_published', true)->first();
+        $query = Page::query()->where('slug', $slug);
+
+        if (! $includeUnpublished) {
+            $query->where('is_published', true);
+        }
+
+        return $query->first();
     }
 
     public function packages()

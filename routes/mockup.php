@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MockupController;
+use App\Http\Controllers\ProfileController;
 use App\Support\MockupData;
 use Illuminate\Support\Facades\Route;
 
@@ -14,9 +16,9 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
     Route::get('/how-to', fn () => view('mockup.public.how-to'))->name('how-to');
     Route::get('/faq', fn () => view('mockup.public.faq'))->name('faq');
     Route::get('/contact', fn () => view('mockup.public.contact'))->name('contact');
-    Route::get('/auth/login', fn () => view('mockup.public.auth-login'))->name('auth.login');
-    Route::get('/auth/register', fn () => view('mockup.public.auth-register'))->name('auth.register');
-    Route::get('/auth/forgot', fn () => view('mockup.public.auth-forgot'))->name('auth.forgot');
+    Route::get('/auth/login', [AuthController::class, 'showLogin'])->middleware('guest')->name('auth.login');
+    Route::get('/auth/register', [AuthController::class, 'showRegister'])->middleware('guest')->name('auth.register');
+    Route::get('/auth/forgot', [AuthController::class, 'showForgotPassword'])->middleware('guest')->name('auth.forgot');
     Route::get('/terms', fn () => view('mockup.public.terms'))->name('terms');
     Route::get('/privacy', fn () => view('mockup.public.privacy'))->name('privacy');
     Route::get('/error/404', fn () => view('mockup.public.error-404'))->name('error.404');
@@ -42,7 +44,11 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         'profile' => 'Profil dan Keamanan',
     ];
     foreach ($userRoutes as $path => $title) {
-        Route::get('/user/'.$path, fn () => view('mockup.user.'.$path))->name('user.'.$path);
+        $role = $path === 'profile' ? ['auth', 'active'] : ['auth', 'active', 'verified', 'role:user'];
+        Route::get('/user/'.$path, $path === 'profile'
+            ? [ProfileController::class, 'edit']
+            : fn () => view('mockup.user.'.$path))
+            ->middleware($role)->name('user.'.$path);
     }
 
     $adminRoutes = [
@@ -57,7 +63,8 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         'settings' => 'Pengaturan dan Log',
     ];
     foreach ($adminRoutes as $path => $title) {
-        Route::get('/admin/'.$path, fn () => view('mockup.admin.page', ['section' => $path, 'title' => $title]))->name('admin.'.$path);
+        Route::get('/admin/'.$path, fn () => view('mockup.admin.page', ['section' => $path, 'title' => $title]))
+            ->middleware(['auth', 'active', 'verified', 'role:admin|super-admin'])->name('admin.'.$path);
     }
 
     $accountingRoutes = [
@@ -70,7 +77,8 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         'reports' => 'Laporan',
     ];
     foreach ($accountingRoutes as $path => $title) {
-        Route::get('/accounting/'.$path, fn () => view('mockup.accounting.page', ['section' => $path, 'title' => $title]))->name('accounting.'.$path);
+        Route::get('/accounting/'.$path, fn () => view('mockup.accounting.page', ['section' => $path, 'title' => $title]))
+            ->middleware(['auth', 'active', 'verified', 'role:accounting'])->name('accounting.'.$path);
     }
 
     $superRoutes = [
@@ -81,6 +89,7 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         'security' => 'Pengaturan Keamanan',
     ];
     foreach ($superRoutes as $path => $title) {
-        Route::get('/super/'.$path, fn () => view('mockup.super.page', ['section' => $path, 'title' => $title]))->name('super.'.$path);
+        Route::get('/super/'.$path, fn () => view('mockup.super.page', ['section' => $path, 'title' => $title]))
+            ->middleware(['auth', 'active', 'verified', 'role:super-admin'])->name('super.'.$path);
     }
 });

@@ -38,12 +38,12 @@
                         <li class="nav-item"><a class="nav-link" href="{{ Route::has('public.how-to') ? route('public.how-to') : '#cara-membuat' }}">Cara Membuat</a></li>
                     </ul>
                     <div class="d-flex gap-2">
-                        @if(Route::has('mockup.auth.login'))
-                            <a class="btn btn-outline-gold btn-sm" href="{{ route('mockup.auth.login') }}">Masuk</a>
-                            <a class="btn btn-gold btn-sm" href="{{ route('mockup.auth.register') }}">Daftar</a>
+                        @auth
+                            <a class="btn btn-outline-gold btn-sm" href="{{ route('dashboard') }}">Dashboard</a>
+                            <form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-gold btn-sm" type="submit">Keluar</button></form>
                         @else
-                            <button class="btn btn-outline-gold btn-sm" type="button" data-mockup-action>Masuk</button>
-                            <button class="btn btn-gold btn-sm" type="button" data-mockup-action>Daftar</button>
+                            <a class="btn btn-outline-gold btn-sm" href="{{ route('login') }}">Masuk</a>
+                            <a class="btn btn-gold btn-sm" href="{{ route('register') }}">Daftar</a>
                         @endif
                     </div>
                 </div>

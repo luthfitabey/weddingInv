@@ -6,7 +6,7 @@
                 <h1>Cerita cinta Anda,<br><em>dibungkus indah.</em></h1>
                 <p>Buat undangan digital elegan dalam hitungan menit. Mudah dibagikan, personal, dan siap menjadi kenangan.</p>
                 <div class="d-flex flex-wrap gap-2">
-                    <a class="btn btn-gold" href="{{ route('mockup.auth.register') }}">Buat Undangan</a>
+                    <a class="btn btn-gold" href="{{ route('register') }}">Buat Undangan</a>
                     <a class="btn btn-outline-gold" href="{{ route('mockup.templates') }}">Lihat Template</a>
                 </div>
             </div>

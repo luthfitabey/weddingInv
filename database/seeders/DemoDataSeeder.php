@@ -105,7 +105,13 @@ class DemoDataSeeder extends Seeder
             $role = Role::findOrCreate($roleName);
             $user = User::query()->updateOrCreate(
                 ['email' => $email],
-                ['name' => $name, 'password' => 'Demo12345!']
+                [
+                    'name' => $name,
+                    'whatsapp' => '+62 812 0000 0000',
+                    'email_verified_at' => now(),
+                    'is_active' => true,
+                    'password' => 'Demo12345!',
+                ]
             );
             $user->syncRoles([$role]);
             $users[$roleName] = $user;

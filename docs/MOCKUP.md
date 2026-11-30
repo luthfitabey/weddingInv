@@ -86,7 +86,7 @@ Akun lokal yang dibuat untuk pemeriksaan:
 | Accounting | `demo.accounting@example.test` | `Demo12345!` |
 | User | `demo.user@example.test` | `Demo12345!` |
 
-Undangan contoh yang sudah dipublikasikan dapat dilihat di `/invitation/demo-aditya-kirana?to=Nadya`. Halaman login dan sejumlah area dashboard masih berupa mockup, sehingga akun demo belum dapat dipakai untuk login sampai autentikasi UI terhubung.
+Undangan contoh yang sudah dipublikasikan dapat dilihat di `/invitation/demo-aditya-kirana?to=Nadya`. Akun demo dapat digunakan melalui halaman login produksi. Registrasi meminta verifikasi email; akun demo sudah ditandai terverifikasi. Halaman login, daftar, lupa/reset kata sandi, verifikasi email, profil, dan ubah kata sandi memakai session auth Laravel. Akses dashboard mockup dibatasi berdasarkan role akun.
 
 ## Implementasi Produksi — Batch 4
 
@@ -134,4 +134,13 @@ Ganti pemanggilan `MockupData` pada `MockupController` dengan query atau service
 - Konfigurasi Midtrans dibaca dari `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, dan `MIDTRANS_IS_PRODUCTION`.
 - Webhook gagal/expired tidak boleh menggulung order yang sudah paid.
 - Test permission dan status webhook ditambahkan.
+
+## Implementasi Autentikasi & Profil — Batch 01
+
+- Login, registrasi, logout, reset kata sandi, dan verifikasi email menggunakan guard session, password broker, signed URL, dan notifikasi Laravel.
+- Registrasi mewajibkan WhatsApp, konfirmasi kata sandi, serta persetujuan syarat dan kebijakan privasi; akun baru aktif dengan role `user`.
+- Role dashboard memakai Spatie Permission. Fitur pembelian, editor undangan, dan area admin mewajibkan email terverifikasi.
+- Profil menyediakan pengubahan nama/email/WhatsApp, foto profil, dan kata sandi; perubahan email meminta verifikasi ulang. Role tidak dapat diubah dari profil.
+- Kolom tambahan `whatsapp`, `profile_photo_path`, dan `is_active` ditambahkan melalui migration baru.
+- Akun demo lokal/testing aktif dan terverifikasi; password tetap `Demo12345!`.
 

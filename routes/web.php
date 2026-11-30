@@ -1,18 +1,21 @@
 <?php
 
+use App\Enums\InvitationStatus;
+use App\Http\Controllers\AdminTemplateController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\MidtransWebhookController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TemplatePreviewController;
-use App\Http\Controllers\AdminTemplateController;
-use App\Http\Controllers\CheckoutController;
-use App\Http\Controllers\MidtransWebhookController;
 use App\Http\Controllers\UserInvitationController;
-use App\Enums\InvitationStatus;
 use App\Models\Invitation;
-use App\Services\InvitationRenderer;
 use App\Models\Template;
-use Illuminate\Support\Facades\Route;
+use App\Services\InvitationRenderer;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('public.home');
 
@@ -33,11 +36,50 @@ Route::post('/contact', [ContactController::class, 'store'])
 Route::get('/terms', fn () => app(PublicController::class)->page('terms'))->name('public.terms');
 Route::get('/privacy', fn () => app(PublicController::class)->page('privacy'))->name('public.privacy');
 
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.store');
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1')->name('password.store');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+Route::get('/email/verify', [AuthController::class, 'verificationNotice'])
+    ->middleware('auth')->name('verification.notice');
+Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+    $request->fulfill();
+
+    return redirect()->route('dashboard')->with('status', 'Email berhasil diverifikasi.');
+})->middleware(['auth', 'signed', 'throttle:6,1'])->name('verification.verify');
+Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
+    ->middleware(['auth', 'throttle:6,1'])->name('verification.send');
+
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
+    Route::get('/dashboard/super-admin', fn () => view('dashboard.role', ['title' => 'Super Admin Dashboard']))
+        ->middleware('role:super-admin')->name('dashboard.super-admin');
+    Route::get('/dashboard/admin', fn () => view('dashboard.role', ['title' => 'Admin Dashboard']))
+        ->middleware('role:admin|super-admin')->name('dashboard.admin');
+    Route::get('/dashboard/accounting', fn () => view('dashboard.role', ['title' => 'Accounting Dashboard']))
+        ->middleware('role:accounting')->name('dashboard.accounting');
+    Route::get('/dashboard/user', fn () => view('dashboard.role', ['title' => 'User Dashboard']))
+        ->middleware('role:user')->name('dashboard.user');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+});
+
 Route::get('/robots.txt', fn () => response("# Elora Invitation\nUser-agent: *\nAllow: /\nSitemap: ".url('/sitemap.xml')."\n", 200, ['Content-Type' => 'text/plain']));
 
 Route::post('/webhooks/midtrans', MidtransWebhookController::class)->name('webhooks.midtrans');
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::get('/checkout/{slug}', [CheckoutController::class, 'create'])->name('purchase.checkout');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('purchase.store');
     Route::get('/payments', [CheckoutController::class, 'payments'])->name('purchase.payments');
@@ -48,7 +90,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/orders/{order}/invoice', [CheckoutController::class, 'invoice'])->name('purchase.invoice');
 });
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::get('/dashboard/invitations', [UserInvitationController::class, 'index'])->name('invitation.index');
     Route::post('/dashboard/invitations', [UserInvitationController::class, 'create'])->name('invitation.create');
     Route::get('/dashboard/invitations/{invitation}/editor', [UserInvitationController::class, 'editor'])->name('invitation.editor');
@@ -138,7 +180,7 @@ Route::get('/invitation/{slug}', function (string $slug, InvitationRenderer $ren
     return $renderer->render($record->template->registry_key, $invitation);
 })->name('invitation.public');
 
-Route::middleware(['auth', 'permission:templates.manage'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'active', 'verified', 'role:admin|super-admin', 'permission:templates.manage'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/templates', [AdminTemplateController::class, 'index'])->name('templates.index');
     Route::post('/templates', [AdminTemplateController::class, 'store'])->name('templates.store');
     Route::put('/templates/{template}', [AdminTemplateController::class, 'update'])->name('templates.update');

@@ -14,20 +14,20 @@
 </head>
 <body class="user-dashboard">
 <aside class="dashboard-sidebar" id="dashboardSidebar">
-    <a class="dashboard-brand" href="{{ route('mockup.user.dashboard') }}"><x-brand-logo /></a>
+    <a class="dashboard-brand" href="{{ route('dashboard') }}"><x-brand-logo /></a>
     <nav class="dashboard-nav" aria-label="Navigasi dashboard">
-        <a href="{{ route('mockup.user.dashboard') }}" class="{{ request()->routeIs('mockup.user.dashboard') ? 'active' : '' }}"><i class="bi bi-grid"></i><span>Dashboard</span></a>
-        <a href="{{ route('mockup.user.templates') }}" class="{{ request()->routeIs('mockup.user.templates') ? 'active' : '' }}"><i class="bi bi-window-stack"></i><span>Template Saya</span></a>
-        <a href="{{ route('mockup.user.invitations') }}" class="{{ request()->routeIs('mockup.user.invitations') ? 'active' : '' }}"><i class="bi bi-envelope-heart"></i><span>Undangan Saya</span></a>
-        <a href="{{ route('mockup.user.guests') }}" class="{{ request()->routeIs('mockup.user.guests') ? 'active' : '' }}"><i class="bi bi-people"></i><span>Daftar Tamu</span></a>
-        <a href="{{ route('mockup.user.rsvp') }}" class="{{ request()->routeIs('mockup.user.rsvp') ? 'active' : '' }}"><i class="bi bi-calendar-check"></i><span>RSVP</span></a>
-        <a href="{{ route('mockup.user.wishes') }}" class="{{ request()->routeIs('mockup.user.wishes') ? 'active' : '' }}"><i class="bi bi-chat-heart"></i><span>Ucapan</span></a>
-        <a href="{{ route('mockup.user.payments') }}" class="{{ request()->routeIs('mockup.user.payments') ? 'active' : '' }}"><i class="bi bi-credit-card"></i><span>Pembayaran</span></a>
+        <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-grid"></i><span>Dashboard</span></a>
+        <a href="{{ Route::has('mockup.user.templates') ? route('mockup.user.templates') : route('dashboard') }}"><i class="bi bi-window-stack"></i><span>Template Saya</span></a>
+        <a href="{{ route('invitation.index') }}"><i class="bi bi-envelope-heart"></i><span>Undangan Saya</span></a>
+        <a href="{{ Route::has('mockup.user.guests') ? route('mockup.user.guests') : route('dashboard') }}"><i class="bi bi-people"></i><span>Daftar Tamu</span></a>
+        <a href="{{ Route::has('mockup.user.rsvp') ? route('mockup.user.rsvp') : route('dashboard') }}"><i class="bi bi-calendar-check"></i><span>RSVP</span></a>
+        <a href="{{ Route::has('mockup.user.wishes') ? route('mockup.user.wishes') : route('dashboard') }}"><i class="bi bi-chat-heart"></i><span>Ucapan</span></a>
+        <a href="{{ route('purchase.payments') }}"><i class="bi bi-credit-card"></i><span>Pembayaran</span></a>
     </nav>
     <div class="sidebar-profile">
-        <div class="avatar">NP</div>
-        <div><strong>Nadya Putri</strong><small>akun@elora.id</small></div>
-        <a href="{{ route('mockup.user.profile') }}" aria-label="Profil"><i class="bi bi-three-dots"></i></a>
+        <div class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</div>
+        <div><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->email }}</small></div>
+        <a href="{{ route('profile.edit') }}" aria-label="Profil"><i class="bi bi-three-dots"></i></a>
     </div>
 </aside>
 <div class="dashboard-shell">

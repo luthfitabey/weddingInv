@@ -44,7 +44,7 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         'profile' => 'Profil dan Keamanan',
     ];
     foreach ($userRoutes as $path => $title) {
-        Route::get('/user/'.$path, fn () => app(MockupController::class)->routePlaceholder($title))->name('user.'.$path);
+        Route::get('/user/'.$path, fn () => view('mockup.user.'.$path))->name('user.'.$path);
     }
 
     $adminRoutes = [

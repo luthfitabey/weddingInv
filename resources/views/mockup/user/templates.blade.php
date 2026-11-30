@@ -1,0 +1,6 @@
+@extends('layouts.user-dashboard')
+@section('title','Template Saya')
+@section('content')
+<div class="dashboard-page-header"><div><p>Perpustakaan</p><h1>Template Saya</h1></div><a class="btn btn-dashboard" href="{{ route('mockup.templates') }}"><i class="bi bi-plus-lg me-2"></i>Tambah Template</a></div>
+<div class="owned-template-grid"><article class="owned-template"><div class="owned-preview luxury"><span>Classic Luxury</span><strong>A &amp; K</strong></div><div><h2>Classic Luxury</h2><p>Digunakan oleh 1 undangan</p><div class="owned-actions"><a class="btn btn-dashboard-outline" href="{{ route('mockup.template.preview',['slug'=>'classic-luxury']) }}">Preview</a><button class="btn btn-dashboard" data-mockup-action>Duplikat</button></div></div></article><article class="owned-template"><div class="owned-preview minimalist"><span>Minimalist Elegant</span><strong>R &amp; B</strong></div><div><h2>Minimalist Elegant</h2><p>Belum digunakan</p><div class="owned-actions"><a class="btn btn-dashboard-outline" href="{{ route('mockup.template.preview',['slug'=>'minimalist-elegant']) }}">Preview</a><button class="btn btn-dashboard" data-mockup-action>Gunakan</button></div></div></article></div>
+@endsection

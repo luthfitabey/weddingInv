@@ -1,0 +1,6 @@
+@extends('layouts.user-dashboard')
+@section('title','Pembayaran')
+@section('content')
+<div class="dashboard-page-header"><div><p>Riwayat transaksi</p><h1>Pembayaran</h1></div></div>
+<div class="dashboard-card"><div class="table-toolbar"><select class="form-select"><option>Semua status</option><option>Lunas</option><option>Menunggu</option><option>Gagal</option></select><input class="form-control date-filter" type="month" value="2026-12" aria-label="Bulan"></div><div class="responsive-table"><table><thead><tr><th>Invoice</th><th>Deskripsi</th><th>Tanggal</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead><tbody><tr><td><strong>INV-2026-12012</strong></td><td>Signature Package</td><td>12 Desember 2026</td><td>Rp 249.000</td><td><x-status-badge status="Lunas" tone="success" /></td><td><a class="btn btn-dashboard-outline btn-sm" href="{{ route('mockup.invoice') }}">Lihat</a></td></tr><tr><td><strong>INV-2026-11908</strong></td><td>Template Premium</td><td>08 Desember 2026</td><td>Rp 149.000</td><td><x-status-badge status="Lunas" tone="success" /></td><td><a class="btn btn-dashboard-outline btn-sm" href="{{ route('mockup.invoice') }}">Lihat</a></td></tr></tbody></table></div></div>
+@endsection

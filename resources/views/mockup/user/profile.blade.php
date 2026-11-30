@@ -1,0 +1,6 @@
+@extends('layouts.user-dashboard')
+@section('title','Profil dan Keamanan')
+@section('content')
+<div class="dashboard-page-header"><div><p>Pengaturan akun</p><h1>Profil &amp; Keamanan</h1></div></div>
+<div class="profile-grid"><form class="dashboard-card"><h2>Profil</h2><div class="profile-avatar"><div>NP</div><button type="button" data-mockup-action>Ubah Foto</button></div><div class="profile-fields"><label>Nama Lengkap<input class="form-control" value="Nadya Putri"></label><label>Email<input class="form-control" type="email" value="nadya@elora.id"></label><label>Nomor WhatsApp<input class="form-control" value="+62 812 3456 7890"></label></div><button class="btn btn-dashboard" type="button" data-mockup-action>Simpan Perubahan</button></form><section class="dashboard-card"><h2>Keamanan</h2><div class="security-row"><div><strong>Kata Sandi</strong><span>Terakhir diubah 3 bulan lalu</span></div><button class="btn btn-dashboard-outline" data-mockup-action>Ubah</button></div><div class="security-row"><div><strong>Autentikasi Dua Faktor</strong><span>Aktif</span></div><label class="switch"><input type="checkbox" checked><span></span></label></div><div class="security-row"><div><strong>Sesi Aktif</strong><span>3 perangkat</span></div><button class="btn btn-dashboard-outline" data-mockup-action>Kelola</button></div></section></div>
+@endsection

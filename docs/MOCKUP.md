@@ -7,6 +7,7 @@ Dokumen ini diperbarui pada akhir setiap batch.
 - Batch 1: fondasi route, data dummy, layout, komponen, dan indeks halaman mockup.
 - Batch 2: halaman situs publik, katalog dan detail template, pricing, kontak, auth, legal, error, serta alur pembayaran.
 - Batch 3: lima template undangan publik dengan kontrak data bersama, cover tamu, acara, cerita, galeri, RSVP, ucapan, amplop digital, dan musik.
+- Batch 4: dashboard user responsif, editor undangan 15 tab dengan live preview, undangan, tamu, RSVP, ucapan, pembayaran, dan profil.
 
 ## Peta halaman
 

@@ -15,6 +15,8 @@ use App\Models\TemplateCategory;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Services\AccessService;
+use App\Services\AuditActivityLogger;
+use App\Services\FinancialLedgerService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -140,9 +142,14 @@ class AdminCommerceController extends Controller
         return Storage::disk('local')->download($payment->proof_path, 'bukti-'.$payment->order_id.'.'.pathinfo($payment->proof_path, PATHINFO_EXTENSION));
     }
 
-    public function verifyPayment(Request $request, Payment $payment, AccessService $access): RedirectResponse
-    {
-        DB::transaction(function () use ($request, $payment, $access): void {
+    public function verifyPayment(
+        Request $request,
+        Payment $payment,
+        AccessService $access,
+        FinancialLedgerService $ledger,
+        AuditActivityLogger $audit,
+    ): RedirectResponse {
+        DB::transaction(function () use ($request, $payment, $access, $ledger, $audit): void {
             $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
             $order = Order::query()->whereKey($lockedPayment->order_id)->lockForUpdate()->firstOrFail();
             $this->ensurePendingManualPayment($lockedPayment, $order);
@@ -155,6 +162,7 @@ class AdminCommerceController extends Controller
                 'rejection_reason' => null,
             ]);
             $order->update(['status' => OrderStatus::Paid, 'paid_at' => now()]);
+            $ledger->recordRevenue($order, $lockedPayment, $request->user());
             PaymentLog::query()->create([
                 'payment_id' => $lockedPayment->id,
                 'idempotency_key' => 'manual:'.$lockedPayment->id.':paid',
@@ -171,16 +179,20 @@ class AdminCommerceController extends Controller
             ]);
             $this->redeemVoucher($order->id);
             $access->activatePaidOrder($order);
+            $audit->record($request->user(), 'admin.payments.verify', Payment::class, $lockedPayment->id, [
+                'amount' => (int) $order->total,
+                'order_id' => $order->id,
+            ], $request);
         });
 
         return back()->with('success', 'Pembayaran berhasil diverifikasi.');
     }
 
-    public function rejectPayment(Request $request, Payment $payment): RedirectResponse
+    public function rejectPayment(Request $request, Payment $payment, AuditActivityLogger $audit): RedirectResponse
     {
         $attributes = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']]);
 
-        DB::transaction(function () use ($request, $payment, $attributes): void {
+        DB::transaction(function () use ($request, $payment, $attributes, $audit): void {
             $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
             $order = Order::query()->whereKey($lockedPayment->order_id)->lockForUpdate()->firstOrFail();
             $this->ensurePendingManualPayment($lockedPayment, $order);
@@ -212,6 +224,9 @@ class AdminCommerceController extends Controller
                 ->where('status', 'reserved')
                 ->lockForUpdate()
                 ->update(['status' => 'released']);
+            $audit->record($request->user(), 'admin.payments.reject', Payment::class, $lockedPayment->id, [
+                'order_id' => $order->id,
+            ], $request);
         });
 
         return back()->with('success', 'Pembayaran ditolak dan alasan dicatat.');

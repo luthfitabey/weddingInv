@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\AdminCmsController;
 use App\Http\Controllers\AdminCommerceController;
 use App\Http\Controllers\AdminDashboardController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\MidtransWebhookController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\PublicInvitationController;
+use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\TemplatePreviewController;
 use App\Http\Controllers\UserInvitationController;
 use App\Models\Template;
@@ -65,12 +67,12 @@ Route::post('/email/verification-notification', [AuthController::class, 'resendV
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
-    Route::get('/dashboard/super-admin', fn () => view('dashboard.role', ['title' => 'Super Admin Dashboard']))
-        ->middleware('role:super-admin')->name('dashboard.super-admin');
+    Route::get('/dashboard/super-admin', fn () => redirect()->route('super.roles.index'))
+        ->middleware(['verified', 'role:super-admin', 'permission:security.manage'])->name('dashboard.super-admin');
     Route::get('/dashboard/admin', fn () => view('dashboard.role', ['title' => 'Admin Dashboard']))
         ->middleware('role:admin|super-admin')->name('dashboard.admin');
-    Route::get('/dashboard/accounting', fn () => view('dashboard.role', ['title' => 'Accounting Dashboard']))
-        ->middleware('role:accounting')->name('dashboard.accounting');
+    Route::get('/dashboard/accounting', fn () => redirect()->route('accounting.dashboard'))
+        ->middleware(['verified', 'role:accounting|super-admin', 'permission:accounting.view'])->name('dashboard.accounting');
     Route::get('/dashboard/user', fn () => view('dashboard.role', ['title' => 'User Dashboard']))
         ->middleware('role:user')->name('dashboard.user');
 
@@ -199,6 +201,66 @@ Route::middleware(['auth', 'active', 'verified', 'role:admin|super-admin', 'admi
     });
     Route::get('/audit', [AdminCmsController::class, 'audit'])->middleware('permission:audit.view')->name('audit.index');
 });
+
+Route::middleware(['auth', 'active', 'verified', 'role:accounting|super-admin', 'permission:accounting.view', 'admin.activity'])
+    ->prefix('accounting')->name('accounting.')->group(function () {
+        Route::get('/dashboard', [AccountingController::class, 'dashboard'])->name('dashboard');
+        Route::get('/revenue', [AccountingController::class, 'revenue'])->name('revenue.index');
+        Route::get('/revenue/export', [AccountingController::class, 'export'])->name('revenue.export');
+        Route::get('/revenue/{journal}', [AccountingController::class, 'revenueShow'])->name('revenue.show');
+        Route::get('/expenses', [AccountingController::class, 'expenses'])->name('expenses.index');
+        Route::get('/expenses/{expense}/receipt', [AccountingController::class, 'expenseReceipt'])->name('expenses.receipt');
+        Route::get('/ledger', [AccountingController::class, 'ledger'])->name('ledger.index');
+        Route::get('/ledger/export', [AccountingController::class, 'export'])->name('ledger.export');
+        Route::get('/ledger/{journal}', [AccountingController::class, 'journalShow'])->name('ledger.show');
+        Route::get('/reconciliation', [AccountingController::class, 'reconciliation'])->name('reconciliation');
+        Route::get('/reports', [AccountingController::class, 'reports'])->name('reports.index');
+        Route::get('/reports/export', [AccountingController::class, 'export'])->name('reports.export');
+
+        Route::middleware('permission:accounting.manage')->group(function () {
+            Route::post('/expenses', [AccountingController::class, 'storeExpense'])->name('expenses.store');
+            Route::put('/expenses/{expense}', [AccountingController::class, 'updateExpense'])->name('expenses.update');
+            Route::post('/expenses/{expense}/cancel', [AccountingController::class, 'cancelExpense'])->name('expenses.cancel');
+            Route::post('/ledger/{journal}/reverse', [AccountingController::class, 'reverseJournal'])->name('ledger.reverse');
+            Route::post('/reconciliation/run', [AccountingController::class, 'runReconciliation'])->name('reconciliation.run');
+            Route::patch('/reconciliation/items/{item}', [AccountingController::class, 'reviewReconciliation'])->name('reconciliation.review');
+            Route::get('/withdrawals', [AccountingController::class, 'withdrawals'])->name('withdrawals.index');
+            Route::post('/withdrawals', [AccountingController::class, 'requestWithdrawal'])->name('withdrawals.store');
+            Route::post('/withdrawals/{withdrawal}/cancel', [AccountingController::class, 'cancelWithdrawal'])->name('withdrawals.cancel');
+        });
+    });
+
+Route::middleware(['auth', 'active', 'verified', 'role:super-admin', 'admin.activity'])
+    ->prefix('super')->name('super.')->group(function () {
+        Route::get('/roles', [SuperAdminController::class, 'roles'])->middleware('permission:security.manage')->name('roles.index');
+        Route::post('/roles', [SuperAdminController::class, 'storeRole'])->middleware('permission:security.manage')->name('roles.store');
+        Route::patch('/roles/users/{user}', [SuperAdminController::class, 'assignUserRole'])->middleware('permission:security.manage')->name('roles.assign-user');
+        Route::put('/roles/{role}/permissions', [SuperAdminController::class, 'updateRole'])->middleware('permission:security.manage')->name('roles.permissions');
+        Route::put('/roles/{role}/name', [SuperAdminController::class, 'renameRole'])->middleware('permission:security.manage')->name('roles.rename');
+        Route::delete('/roles/{role}', [SuperAdminController::class, 'destroyRole'])->middleware('permission:security.manage')->name('roles.destroy');
+
+        Route::get('/admins', [SuperAdminController::class, 'admins'])->middleware('permission:users.view')->name('admins.index');
+        Route::post('/admins', [SuperAdminController::class, 'storeAdmin'])->middleware('permission:users.manage')->name('admins.store');
+        Route::get('/admins/{user}/activity', [SuperAdminController::class, 'adminActivity'])->middleware('permission:users.view')->name('admins.activity');
+        Route::put('/admins/{user}', [SuperAdminController::class, 'updateAdmin'])->middleware('permission:users.manage')->name('admins.update');
+        Route::post('/admins/{user}/password-reset', [SuperAdminController::class, 'sendAdminPasswordReset'])->middleware('permission:users.manage')->name('admins.password-reset');
+
+        Route::get('/withdrawals', [SuperAdminController::class, 'withdrawals'])->middleware('permission:withdrawals.approve')->name('withdrawals.index');
+        Route::post('/withdrawals/{withdrawal}/approve', [SuperAdminController::class, 'approveWithdrawal'])->middleware('permission:withdrawals.approve')->name('withdrawals.approve');
+        Route::post('/withdrawals/{withdrawal}/reject', [SuperAdminController::class, 'rejectWithdrawal'])->middleware('permission:withdrawals.approve')->name('withdrawals.reject');
+        Route::post('/withdrawals/{withdrawal}/processing', [SuperAdminController::class, 'processWithdrawal'])->middleware('permission:withdrawals.approve')->name('withdrawals.processing');
+        Route::post('/withdrawals/{withdrawal}/paid', [SuperAdminController::class, 'payWithdrawal'])->middleware('permission:withdrawals.approve')->name('withdrawals.paid');
+        Route::get('/withdrawals/{withdrawal}/proof', [SuperAdminController::class, 'withdrawalProof'])->middleware('permission:withdrawals.approve')->name('withdrawals.proof');
+
+        Route::get('/expenses', [SuperAdminController::class, 'expenses'])->middleware('permission:accounting.view')->name('expenses.index');
+        Route::post('/expenses/{expense}/{decision}', [SuperAdminController::class, 'expenseDecision'])
+            ->whereIn('decision', ['approve', 'reject'])->middleware('permission:accounting.manage')->name('expenses.decision');
+        Route::get('/audit', [SuperAdminController::class, 'audit'])->middleware('permission:audit.view')->name('audit.index');
+        Route::get('/security', [SuperAdminController::class, 'security'])->middleware('permission:security.manage')->name('security.index');
+        Route::put('/security', [SuperAdminController::class, 'updateSecurity'])->middleware('permission:security.manage')->name('security.update');
+        Route::delete('/security/sessions/{fingerprint}', [SuperAdminController::class, 'revokeSession'])->middleware('permission:security.manage')->name('security.sessions.destroy');
+    });
+
 Route::get('/sitemap.xml', function () {
     $urls = [
         url('/'),

@@ -80,3 +80,34 @@
 - Pint pada seluruh file PHP yang berubah di Batch 03 — lulus. `pint --test` tanpa pembatasan file masih melaporkan format pre-existing pada file di luar Batch 03; file tersebut tidak diubah.
 - Blade: `php artisan view:cache` berhasil.
 - Composer: `composer validate --no-check-publish` — manifest valid.
+
+## Batch 04 — Accounting & Super Admin
+
+**Status: selesai.** Modul keuangan memakai jurnal berpasangan yang seimbang dan transaksi pembayaran tervalidasi. Akses role, approval, dan aktivitas super-admin dilindungi permission serta dicatat untuk audit.
+
+### Implementasi Accounting
+
+- Menambahkan chart of accounts dan tabel ledger/jurnal beserta baris debit-kredit, pengeluaran, withdrawal, histori status, dan hasil rekonsiliasi. Jurnal diposting dalam database transaction, idempotency key dan nomor jurnal unik; jumlah debit/kredit wajib sama. Jurnal posted dan barisnya tidak dapat diedit; koreksi dibuat sebagai jurnal reversal yang seimbang.
+- Pembayaran Midtrans tervalidasi dan pembayaran manual yang disetujui memposting satu jurnal pendapatan per payment. Webhook berulang tidak menggandakan revenue; payload payment log dibatasi ke field yang diperlukan dan tidak menyimpan signature.
+- Dashboard, pendapatan, ledger, dan laporan menarik angka dari jurnal posted beserta reversal. Pendapatan menyimpan informasi referensi order/metode pembayaran. Laporan meliputi pendapatan, pengeluaran, laba/rugi, saldo, transaksi, withdrawal, jurnal, dan rekonsiliasi; filter mendukung harian, mingguan, bulanan, tahunan, dan rentang tanggal. Export XLSX menulis nilai sebagai teks untuk mencegah formula injection.
+- Pengeluaran memiliki kategori, nominal, tanggal, deskripsi, bukti privat, petugas, dan status. Accounting dapat menambah/mengedit/cancel pengajuan pending; super-admin menyetujui atau menolak. Approval memeriksa saldo tersedia dan memposting jurnal; pembatalan pengeluaran posted membuat reversal dan seluruh tindakan dicatat.
+- Rekonsiliasi membandingkan order/payment, notifikasi settlement Midtrans yang signature-nya telah divalidasi, bukti pembayaran manual, serta jurnal. Hasil dan selisih disimpan beserta catatan pemeriksaan; proses ini hanya melaporkan masalah dan tidak mengubah data keuangan otomatis.
+- Withdrawal mengunci akun saldo untuk mencegah pengajuan melebihi saldo yang tersedia. Dana pending/approved/processing dicadangkan; alur super-admin mencakup approve, reject, processing, dan paid dengan bukti transfer privat serta histori. Nomor rekening disimpan terenkripsi dan disembunyikan dari serialisasi model; payout paid memposting jurnal distribusi.
+
+### Implementasi Super Admin & Security
+
+- Super-admin dapat membuat/mengubah/menghapus role khusus, mengatur permission, dan menetapkan role non-super-admin kepada pengguna. Cache Spatie diperbarui setelah perubahan. Role `super-admin`, akun super-admin, dan promosi melalui form assignment dilindungi dari pengubahan/penghapusan.
+- Manajemen admin/accounting mendukung pembuatan akun tanpa password plaintext, kirim tautan reset/verifikasi, pengubahan role/status, reset password, dan halaman riwayat aktivitas per admin. Akun super-admin tidak dapat diedit melalui alur ini.
+- Audit mencatat login/logout admin dan accounting, percobaan login gagal, perubahan role/permission/settings, verifikasi pembayaran, pengeluaran, withdrawal, serta mutasi admin. Log menyimpan actor/resource/waktu/IP/user-agent dan metadata yang disaring; password, token, secret, nomor rekening, dan signature tidak dimasukkan.
+- Security page menampilkan percobaan login gagal dan sesi aktif/revoke hanya saat session driver database tersedia. Batas maksimum percobaan gagal dan jendela rate limit dapat diatur oleh super-admin dan digunakan oleh proses login.
+- Route accounting dan super-admin memerlukan autentikasi, akun aktif, verifikasi email, role, dan permission yang sesuai. Redirect dashboard untuk kedua role kini menuju modul aktual, bukan halaman mockup.
+
+### Validasi
+
+- Feature tests Batch 04: `php artisan test --filter=AccountingAndSuperAdminTest` — 8 test lulus, 120 assertion. Cakupan termasuk balancing/idempotency/reversal, revenue webhook/manual, rekonsiliasi tanpa mutasi sumber, approval/cancel pengeluaran, saldo dan status withdrawal, role/permission, perlindungan super-admin, audit, login limiter, halaman, dan export XLSX.
+- Test regresi `PaymentWebhookTest` — 8 test lulus, 34 assertion.
+- Test regresi `AdminManagementTest` — 6 test lulus, 52 assertion.
+- Test suite penuh `php artisan test` — 69 test lulus, 472 assertion.
+- Pint pada seluruh file PHP yang berubah di Batch 04 — lulus.
+- Blade: `php artisan view:cache` berhasil.
+- Composer: `composer validate --no-check-publish` — manifest valid.

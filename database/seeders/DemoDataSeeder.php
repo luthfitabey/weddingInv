@@ -15,6 +15,7 @@ use App\Models\Template;
 use App\Models\User;
 use App\Models\UserTemplateAccess;
 use App\Models\Voucher;
+use App\Services\FinancialLedgerService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -54,6 +55,10 @@ class DemoDataSeeder extends Seeder
                 $templates->get('minimalist-elegant'),
                 $templates->get('classic-luxury'),
                 $voucher
+            );
+            app(FinancialLedgerService::class)->recordRevenue(
+                $orders['paid'],
+                $orders['paid']->payment()->firstOrFail()
             );
 
             UserTemplateAccess::query()->updateOrCreate(
@@ -239,6 +244,9 @@ class DemoDataSeeder extends Seeder
                     'event' => $row['event'],
                     'payload' => [
                         'order_id' => $order->gateway_order_id,
+                        'gross_amount' => (string) $order->total,
+                        'transaction_status' => $row['event'],
+                        'transaction_id' => $row['transaction_id'],
                         'demo' => true,
                         'status' => $row['payment_status']->value,
                     ],

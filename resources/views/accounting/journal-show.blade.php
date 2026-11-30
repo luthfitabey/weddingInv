@@ -1,0 +1,9 @@
+@extends('layouts.accounting')
+@section('title', 'Detail Jurnal')
+@section('content')
+<div class="card"><div class="card-header"><h3 class="card-title">{{ $journal->journal_number }}</h3><span class="badge badge-secondary float-right">{{ ucfirst($journal->status) }}</span></div><div class="card-body">
+    <dl class="row"><dt class="col-sm-3">Tanggal transaksi</dt><dd class="col-sm-9">{{ $journal->transaction_date->format('d M Y') }}</dd><dt class="col-sm-3">Deskripsi</dt><dd class="col-sm-9">{{ $journal->description }}</dd><dt class="col-sm-3">Referensi</dt><dd class="col-sm-9">{{ $journal->reference_type }} #{{ $journal->reference_id }}</dd><dt class="col-sm-3">Dibuat oleh</dt><dd class="col-sm-9">{{ $journal->creator?->name ?? 'Sistem' }}</dd><dt class="col-sm-3">Posted at</dt><dd class="col-sm-9">{{ $journal->posted_at?->format('d M Y H:i:s') }}</dd></dl>
+    <table class="table table-bordered"><thead><tr><th>Akun</th><th>Debit</th><th>Kredit</th></tr></thead><tbody>@foreach($journal->lines as $line)<tr><td>{{ $line->account->code }} — {{ $line->account->name }}</td><td>Rp {{ number_format($line->debit, 0, ',', '.') }}</td><td>Rp {{ number_format($line->credit, 0, ',', '.') }}</td></tr>@endforeach</tbody><tfoot><tr><th>Total</th><th>Rp {{ number_format($journal->lines->sum('debit'), 0, ',', '.') }}</th><th>Rp {{ number_format($journal->lines->sum('credit'), 0, ',', '.') }}</th></tr></tfoot></table>
+    @if($journal->status === 'posted')<form method="POST" action="{{ route('accounting.ledger.reverse', $journal) }}" class="mt-3">@csrf<label>Alasan koreksi <input name="reason" class="form-control" required minlength="5" maxlength="1000"></label><button class="btn btn-outline-danger" onclick="return confirm('Buat jurnal reversal?')">Buat Reversal</button></form>@endif
+</div></div>
+@endsection

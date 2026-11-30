@@ -1,0 +1,10 @@
+@extends('layouts.accounting')
+@section('title', 'Financial Ledger')
+@section('content')
+<form class="card card-body mb-3"><div class="form-row align-items-end"><div class="form-group col-md-4 mb-0"><label>Dari</label><input class="form-control" type="date" name="from" value="{{ $filters['from'] }}"></div><div class="form-group col-md-4 mb-0"><label>Sampai</label><input class="form-control" type="date" name="to" value="{{ $filters['to'] }}"></div><div class="col-md-4"><button class="btn btn-success">Filter</button><a class="btn btn-outline-success" href="{{ route('accounting.ledger.export', request()->query() + ['type' => 'ledger']) }}">Export Excel</a></div></div></form>
+<div class="card"><div class="card-header"><h3 class="card-title">Saldo akun</h3></div><div class="card-body table-responsive"><table class="table table-sm"><thead><tr><th>Kode</th><th>Akun</th><th>Jenis</th><th>Saldo</th></tr></thead><tbody>@foreach($accounts as $account)<tr><td>{{ $account->code }}</td><td>{{ $account->name }}</td><td>{{ ucfirst($account->type) }}</td><td>Rp {{ number_format(app(\App\Services\FinancialLedgerService::class)->balance($account->code), 0, ',', '.') }}</td></tr>@endforeach</tbody></table></div></div>
+<div class="card"><div class="card-body table-responsive"><table class="table table-striped"><thead><tr><th>Tanggal</th><th>Nomor jurnal</th><th>Keterangan</th><th>Debet</th><th>Kredit</th><th>Status</th></tr></thead><tbody>
+@forelse($journals as $journal)<tr><td>{{ $journal->transaction_date->format('d M Y') }}</td><td><a href="{{ route('accounting.ledger.show', $journal) }}">{{ $journal->journal_number }}</a></td><td>{{ $journal->description }}</td><td>Rp {{ number_format($journal->lines->sum('debit'), 0, ',', '.') }}</td><td>Rp {{ number_format($journal->lines->sum('credit'), 0, ',', '.') }}</td><td>{{ ucfirst($journal->status) }}</td></tr>
+@empty<tr><td colspan="6" class="text-center">Belum ada jurnal.</td></tr>@endforelse
+</tbody></table>{{ $journals->links() }}</div></div>
+@endsection

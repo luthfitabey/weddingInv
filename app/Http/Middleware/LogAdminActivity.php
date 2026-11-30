@@ -2,9 +2,10 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\AdminActivityLog;
-use App\Models\User;
+use App\Models\FinancialJournal;
+use App\Services\AuditActivityLogger;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -15,25 +16,24 @@ class LogAdminActivity
         $response = $next($request);
         $user = $request->user();
 
-        if (
-            $user
-            && $user->hasAnyRole(['admin', 'super-admin'])
+        if ($user
+            && $user->hasAnyRole(['admin', 'super-admin', 'accounting'])
             && ! in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)
-            && $response->getStatusCode() < 400
-        ) {
-            $subject = $request->route('user');
-            $subjectUser = $subject instanceof User ? $subject : null;
-
-            AdminActivityLog::query()->create([
-                'actor_id' => $user->id,
-                'subject_user_id' => $subjectUser?->id,
-                'action' => $request->route()?->getName() ?? $request->method().' '.$request->path(),
-                'subject_type' => $subjectUser ? User::class : null,
-                'subject_id' => $subjectUser?->id,
-                'context' => ['method' => $request->method()],
-                'ip_address' => $request->ip(),
-                'user_agent' => mb_substr((string) $request->userAgent(), 0, 1000),
-            ]);
+            && $response->getStatusCode() < 400) {
+            $subject = collect($request->route()?->parameters() ?? [])
+                ->first(fn ($parameter) => $parameter instanceof Model);
+            $context = ['method' => $request->method()];
+            if ($subject instanceof FinancialJournal) {
+                $context['journal_number'] = $subject->journal_number;
+            }
+            app(AuditActivityLogger::class)->record(
+                $user,
+                $request->route()?->getName() ?? $request->method().' '.$request->path(),
+                $subject?->getMorphClass(),
+                $subject?->getKey(),
+                $context,
+                $request,
+            );
         }
 
         return $response;

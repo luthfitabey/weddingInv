@@ -14,7 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 class PaymentWebhookService
 {
-    public function __construct(private readonly AccessService $access) {}
+    public function __construct(
+        private readonly AccessService $access,
+        private readonly FinancialLedgerService $ledger,
+    ) {}
 
     public function handle(array $payload): void
     {
@@ -58,11 +61,15 @@ class PaymentWebhookService
                 return;
             }
 
+            $safePayload = array_intersect_key($payload, array_flip([
+                'order_id', 'status_code', 'gross_amount', 'transaction_status',
+                'transaction_id', 'payment_type', 'transaction_time', 'fraud_status',
+            ]));
             PaymentLog::create([
                 'payment_id' => $payment->id,
                 'idempotency_key' => $idempotencyKey,
                 'event' => (string) ($payload['transaction_status'] ?? 'notification'),
-                'payload' => $payload,
+                'payload' => $safePayload,
             ]);
 
             if (in_array($transactionStatus, ['capture', 'settlement'], true)) {
@@ -80,6 +87,7 @@ class PaymentWebhookService
                     'gateway_transaction_id' => $payload['transaction_id'] ?? null,
                     'verified_at' => now(),
                 ]);
+                $this->ledger->recordRevenue($order, $payment);
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,
                     'previous_status' => $previousStatus,

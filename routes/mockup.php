@@ -87,28 +87,29 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
     }
 
     $accountingRoutes = [
-        'dashboard' => 'Dashboard Keuangan',
-        'revenue' => 'Pendapatan',
-        'expenses' => 'Pengeluaran',
-        'reconciliation' => 'Rekonsiliasi',
-        'withdrawals' => 'Penarikan Dana',
-        'ledger' => 'Ledger',
-        'reports' => 'Laporan',
+        'dashboard' => 'accounting.dashboard',
+        'revenue' => 'accounting.revenue.index',
+        'expenses' => 'accounting.expenses.index',
+        'reconciliation' => 'accounting.reconciliation',
+        'withdrawals' => 'accounting.withdrawals.index',
+        'ledger' => 'accounting.ledger.index',
+        'reports' => 'accounting.reports.index',
     ];
-    foreach ($accountingRoutes as $path => $title) {
-        Route::get('/accounting/'.$path, fn () => view('mockup.accounting.page', ['section' => $path, 'title' => $title]))
-            ->middleware(['auth', 'active', 'verified', 'role:accounting'])->name('accounting.'.$path);
+    foreach ($accountingRoutes as $path => $destination) {
+        Route::get('/accounting/'.$path, fn () => redirect()->route($destination))
+            ->middleware(['auth', 'active', 'verified', 'role:accounting|super-admin', 'permission:accounting.view'])
+            ->name('accounting.'.$path);
     }
 
     $superRoutes = [
-        'roles' => 'Role dan Permission',
-        'admins' => 'Kelola Admin',
-        'withdrawals' => 'Antrian Penarikan',
-        'audit' => 'Audit Aktivitas',
-        'security' => 'Pengaturan Keamanan',
+        'roles' => 'super.roles.index',
+        'admins' => 'super.admins.index',
+        'withdrawals' => 'super.withdrawals.index',
+        'audit' => 'super.audit.index',
+        'security' => 'super.security.index',
     ];
-    foreach ($superRoutes as $path => $title) {
-        Route::get('/super/'.$path, fn () => view('mockup.super.page', ['section' => $path, 'title' => $title]))
+    foreach ($superRoutes as $path => $destination) {
+        Route::get('/super/'.$path, fn () => redirect()->route($destination))
             ->middleware(['auth', 'active', 'verified', 'role:super-admin'])->name('super.'.$path);
     }
 });

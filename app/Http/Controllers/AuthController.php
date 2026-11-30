@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
@@ -77,8 +78,12 @@ class AuthController extends Controller
         ]);
 
         $key = Str::transliterate(Str::lower($attributes['email']).'|'.$request->ip());
+        $maxAttempts = (int) Setting::query()->where('key', 'security.login_attempts')->value('value');
+        $maxAttempts = $maxAttempts >= 3 && $maxAttempts <= 10 ? $maxAttempts : 5;
+        $decayMinutes = (int) Setting::query()->where('key', 'security.login_decay_minutes')->value('value');
+        $decayMinutes = $decayMinutes >= 1 && $decayMinutes <= 60 ? $decayMinutes : 1;
 
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
             throw ValidationException::withMessages([
                 'email' => __('Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.', [
                     'seconds' => RateLimiter::availableIn($key),
@@ -91,7 +96,7 @@ class AuthController extends Controller
             'password' => $attributes['password'],
             'is_active' => true,
         ], $request->boolean('remember'))) {
-            RateLimiter::hit($key, 60);
+            RateLimiter::hit($key, $decayMinutes * 60);
 
             throw ValidationException::withMessages([
                 'email' => 'Email atau kata sandi tidak sesuai.',

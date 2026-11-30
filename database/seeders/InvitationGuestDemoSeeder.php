@@ -23,6 +23,8 @@ class InvitationGuestDemoSeeder extends Seeder
             ->where('slug', 'demo-aditya-kirana')
             ->first();
 
+        $invitation->forceFill(['rsvp_maybe_enabled' => true])->save();
+
         if (! $invitation) {
             $this->command?->warn('Demo invitation not found; guest demo data was skipped.');
 

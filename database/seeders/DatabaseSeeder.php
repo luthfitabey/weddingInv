@@ -31,5 +31,7 @@ class DatabaseSeeder extends Seeder
         }
 
         PublicCmsService::forgetCache();
+
+        $this->call(DemoDataSeeder::class);
     }
 }

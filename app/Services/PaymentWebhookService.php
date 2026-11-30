@@ -20,6 +20,9 @@ class PaymentWebhookService
         $grossAmount = (string) ($payload['gross_amount'] ?? '');
         $signature = (string) ($payload['signature_key'] ?? '');
         $serverKey = (string) config('services.midtrans.server_key');
+        if ($serverKey === '') {
+            throw ValidationException::withMessages(['server_key' => 'Konfigurasi Midtrans belum tersedia.']);
+        }
 
         $expectedSignature = hash('sha512', $gatewayOrderId.$statusCode.$grossAmount.$serverKey);
         if (! hash_equals($expectedSignature, $signature)) {
@@ -43,6 +46,12 @@ class PaymentWebhookService
                 return;
             }
 
+            $transactionStatus = (string) ($payload['transaction_status'] ?? '');
+            $isFailureStatus = in_array($transactionStatus, ['deny', 'cancel', 'failure', 'expire'], true);
+            if ($isFailureStatus && $order->status === OrderStatus::Paid) {
+                return;
+            }
+
             PaymentLog::create([
                 'payment_id' => $payment->id,
                 'idempotency_key' => $idempotencyKey,
@@ -50,8 +59,10 @@ class PaymentWebhookService
                 'payload' => $payload,
             ]);
 
-            $transactionStatus = (string) ($payload['transaction_status'] ?? '');
             if (in_array($transactionStatus, ['capture', 'settlement'], true)) {
+                if ($order->status === OrderStatus::Paid) {
+                    return;
+                }
                 $order->update([
                     'status' => OrderStatus::Paid,
                     'paid_at' => now(),
@@ -64,9 +75,15 @@ class PaymentWebhookService
                 ]);
                 $this->access->activatePaidOrder($order);
             } elseif (in_array($transactionStatus, ['deny', 'cancel', 'failure'], true)) {
+                if ($order->status === OrderStatus::Paid) {
+                    return;
+                }
                 $order->update(['status' => OrderStatus::Failed]);
                 $payment->update(['status' => PaymentStatus::Failed]);
             } elseif ($transactionStatus === 'expire') {
+                if ($order->status === OrderStatus::Paid) {
+                    return;
+                }
                 $order->update(['status' => OrderStatus::Expired]);
                 $payment->update(['status' => PaymentStatus::Expired]);
             }

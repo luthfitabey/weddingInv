@@ -10,6 +10,8 @@ use Database\Factories\InvitationPreviewFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -49,7 +51,12 @@ class TemplateRegistryTest extends TestCase
         Storage::fake('public');
         $category = TemplateCategory::factory()->create();
 
-        $this->actingAs(\App\Models\User::factory()->create());
+        Permission::findOrCreate('templates.manage');
+        $user = \App\Models\User::factory()->create();
+        $role = Role::findOrCreate('admin');
+        $role->givePermissionTo('templates.manage');
+        $user->assignRole($role);
+        $this->actingAs($user);
 
         $response = $this->post('/admin/templates', [
             'category_id' => $category->id,
@@ -68,7 +75,12 @@ class TemplateRegistryTest extends TestCase
 
     public function test_duplicate_and_archive_are_available_to_authenticated_admin_route(): void
     {
-        $this->actingAs(\App\Models\User::factory()->create());
+        Permission::findOrCreate('templates.manage');
+        $user = \App\Models\User::factory()->create();
+        $role = Role::findOrCreate('admin');
+        $role->givePermissionTo('templates.manage');
+        $user->assignRole($role);
+        $this->actingAs($user);
         $template = Template::factory()->create([
             'name' => 'Template Asli',
             'slug' => 'template-asli',

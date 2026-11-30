@@ -113,3 +113,11 @@ Route utama:
 ## Migrasi ke data database
 
 Ganti pemanggilan `MockupData` pada `MockupController` dengan query atau service repository pada tahap backend. Pertahankan bentuk array atau ubah menjadi DTO hanya jika seluruh view/template sudah menyesuaikan kontrak data.
+## Audit QA — Perbaikan Critical
+
+- Route admin template dilindungi permission `templates.manage`.
+- Role dan permission menggunakan Spatie; role yang tersedia: `super-admin`, `admin`, `accounting`, `user`.
+- Konfigurasi Midtrans dibaca dari `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, dan `MIDTRANS_IS_PRODUCTION`.
+- Webhook gagal/expired tidak boleh menggulung order yang sudah paid.
+- Test permission dan status webhook ditambahkan.
+

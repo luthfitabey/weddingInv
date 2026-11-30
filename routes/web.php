@@ -143,7 +143,7 @@ Route::get('/invitation/{slug}', function (string $slug, InvitationRenderer $ren
     return $renderer->render($record->template->registry_key, $invitation);
 })->name('invitation.public');
 
-Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'permission:templates.manage'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/templates', [AdminTemplateController::class, 'index'])->name('templates.index');
     Route::post('/templates', [AdminTemplateController::class, 'store'])->name('templates.store');
     Route::put('/templates/{template}', [AdminTemplateController::class, 'update'])->name('templates.update');

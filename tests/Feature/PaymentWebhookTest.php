@@ -89,6 +89,32 @@ class PaymentWebhookTest extends TestCase
         }
     }
 
+    public function test_paid_order_cannot_be_changed_by_later_failed_or_expired_webhook(): void
+    {
+        $order = Order::factory()->create(['status' => 'paid']);
+        $order->payments()->create(['method' => 'qris', 'status' => 'paid']);
+
+        foreach (['deny', 'expire'] as $transactionStatus) {
+            $payload = $this->signedPayload($order);
+            $payload['transaction_status'] = $transactionStatus;
+
+            $this->postJson('/webhooks/midtrans', $payload)->assertOk();
+            $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'paid']);
+        }
+    }
+
+    public function test_missing_midtrans_server_key_is_rejected(): void
+    {
+        $order = Order::factory()->create();
+        $order->payments()->create(['method' => 'qris', 'status' => 'pending']);
+        $payload = $this->signedPayload($order);
+        config(['services.midtrans.server_key' => '']);
+
+        $this->postJson('/webhooks/midtrans', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('server_key');
+    }
+
     public function test_voucher_is_applied_and_quota_is_incremented(): void
     {
         $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);

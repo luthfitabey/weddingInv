@@ -17,6 +17,8 @@ use App\Services\PublicCmsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
 {
@@ -27,7 +29,36 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::factory()->create([
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $permissions = [
+            'templates.view', 'templates.manage',
+            'users.manage', 'orders.manage', 'payments.verify',
+            'accounting.view', 'accounting.manage',
+            'withdrawals.approve', 'withdrawals.manage',
+            'security.manage', 'audit.view',
+        ];
+        foreach ($permissions as $permission) {
+            Permission::findOrCreate($permission);
+        }
+
+        foreach (['super-admin', 'admin', 'accounting', 'user'] as $role) {
+            Role::findOrCreate($role);
+        }
+
+        Role::findOrCreate('super-admin')->givePermissionTo(Permission::all());
+        Role::findOrCreate('admin')->givePermissionTo([
+            'templates.view', 'templates.manage', 'users.manage',
+            'orders.manage', 'payments.verify',
+        ]);
+        Role::findOrCreate('accounting')->givePermissionTo([
+            'accounting.view', 'accounting.manage',
+            'withdrawals.manage',
+        ]);
+
+        User::firstOrCreate([
+            'email' => 'test@example.com',
+        ], [
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);

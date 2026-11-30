@@ -72,7 +72,7 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         'reports' => 'Laporan',
     ];
     foreach ($accountingRoutes as $path => $title) {
-        Route::get('/accounting/'.$path, fn () => app(MockupController::class)->routePlaceholder($title))->name('accounting.'.$path);
+        Route::get('/accounting/'.$path, fn () => view('mockup.accounting.page', ['section' => $path, 'title' => $title]))->name('accounting.'.$path);
     }
 
     $superRoutes = [
@@ -83,6 +83,6 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         'security' => 'Pengaturan Keamanan',
     ];
     foreach ($superRoutes as $path => $title) {
-        Route::get('/super/'.$path, fn () => app(MockupController::class)->routePlaceholder($title))->name('super.'.$path);
+        Route::get('/super/'.$path, fn () => view('mockup.super.page', ['section' => $path, 'title' => $title]))->name('super.'.$path);
     }
 });

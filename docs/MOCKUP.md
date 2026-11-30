@@ -42,6 +42,22 @@ Peta route produksi utama:
 
 Template registry didefinisikan di `config/invitation_templates.php`. Hanya registry key yang terdaftar dapat dirender. Renderer menolak key tidak dikenal dan tidak mengeksekusi file PHP dari input pengguna.
 
+## Implementasi Produksi — Batch 3
+
+Batch 3 menambahkan skema order/pembayaran, enum status, voucher, aktivasi akses permanen, webhook Midtrans dengan signature dan idempotensi, pembayaran manual privat, invoice, dan daftar pembayaran.
+
+Route utama:
+
+- `/checkout/{slug}`
+- `/orders/{order}/instruction`
+- `/orders/{order}/manual`
+- `/orders/{order}/status`
+- `/orders/{order}/invoice`
+- `/payments`
+- `POST /webhooks/midtrans`
+
+Bukti pembayaran manual disimpan pada disk `local` pada path `payment-proofs/{order_id}` dan tidak boleh dilayani sebagai aset publik.
+
 ## Peta halaman
 
 - `/` - landing sementara lokal untuk mengakses indeks seluruh mockup; dapat dihapus setelah persetujuan.

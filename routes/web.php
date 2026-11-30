@@ -5,6 +5,8 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TemplatePreviewController;
 use App\Http\Controllers\AdminTemplateController;
+use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\MidtransWebhookController;
 use App\Models\Template;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +34,19 @@ Route::get('/terms', fn () => app(PublicController::class)->page('terms'))->name
 Route::get('/privacy', fn () => app(PublicController::class)->page('privacy'))->name('public.privacy');
 
 Route::get('/robots.txt', fn () => response("# Elora Invitation\nUser-agent: *\nAllow: /\nSitemap: ".url('/sitemap.xml')."\n", 200, ['Content-Type' => 'text/plain']));
+
+Route::post('/webhooks/midtrans', MidtransWebhookController::class)->name('webhooks.midtrans');
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/checkout/{slug}', [CheckoutController::class, 'create'])->name('purchase.checkout');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->name('purchase.store');
+    Route::get('/payments', [CheckoutController::class, 'payments'])->name('purchase.payments');
+    Route::get('/orders/{order}/instruction', [CheckoutController::class, 'instruction'])->name('purchase.instruction');
+    Route::get('/orders/{order}/manual', [CheckoutController::class, 'manual'])->name('purchase.manual');
+    Route::post('/orders/{order}/manual', [CheckoutController::class, 'uploadManual'])->name('purchase.manual.upload');
+    Route::get('/orders/{order}/status', [CheckoutController::class, 'status'])->name('purchase.status');
+    Route::get('/orders/{order}/invoice', [CheckoutController::class, 'invoice'])->name('purchase.invoice');
+});
 
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/templates', [AdminTemplateController::class, 'index'])->name('templates.index');

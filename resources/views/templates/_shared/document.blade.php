@@ -1,6 +1,4 @@
-@php
-$guestName = request('to', $invitation['guest_name']);
-@endphp
+@php($guestName = $invitation['guest_name'])
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -114,21 +112,40 @@ $guestName = request('to', $invitation['guest_name']);
     <section class="invitation-section rsvp-section">
         <p class="section-kicker">Konfirmasi Kehadiran</p>
         <h2>RSVP</h2>
-        <form class="rsvp-form" onsubmit="event.preventDefault(); alert('Mockup: RSVP belum terhubung');">
-            <div><label for="rsvpName">Nama</label><input id="rsvpName" name="name" value="{{ $guestName }}" required></div>
-            <fieldset><legend>Apakah Anda hadir?</legend><label><input type="radio" name="attendance" value="yes" checked> Ya, hadir</label><label><input type="radio" name="attendance" value="no"> Tidak hadir</label></fieldset>
-            <div><label for="rsvpGuest">Jumlah Tamu</label><select id="rsvpGuest"><option>1 orang</option><option>2 orang</option></select></div>
-            <button type="submit">Kirim Konfirmasi</button>
-        </form>
+        @if($invitation['guest_token'])
+            @if(session('success'))<p role="status">{{ session('success') }}</p>@endif
+            <form class="rsvp-form" method="POST" action="{{ route('invitation.rsvp', ['slug' => $invitation['slug']]) }}">
+                @csrf
+                <input type="hidden" name="guest_token" value="{{ $invitation['guest_token'] }}">
+                <div><label for="rsvpName">Nama</label><input id="rsvpName" name="rsvp_name" value="{{ old('rsvp_name', $invitation['guest_rsvp']['name']) }}" required maxlength="255">@error('rsvp_name')<small>{{ $message }}</small>@enderror</div>
+                <fieldset><legend>Apakah Anda hadir?</legend>
+                    <label><input type="radio" name="rsvp_status" value="attending" @checked(old('rsvp_status', $invitation['guest_rsvp']['status']) === 'attending') required> Ya, hadir</label>
+                    <label><input type="radio" name="rsvp_status" value="not_attending" @checked(old('rsvp_status', $invitation['guest_rsvp']['status']) === 'not_attending')> Tidak hadir</label>
+                    @if($invitation['rsvp_maybe_enabled'])<label><input type="radio" name="rsvp_status" value="maybe" @checked(old('rsvp_status', $invitation['guest_rsvp']['status']) === 'maybe')> Masih ragu</label>@endif
+                </fieldset>
+                @error('rsvp_status')<small>{{ $message }}</small>@enderror
+                <div><label for="rsvpGuest">Jumlah yang hadir</label><input id="rsvpGuest" name="attendee_count" type="number" min="0" max="20" value="{{ old('attendee_count', $invitation['guest_rsvp']['attendee_count']) }}">@error('attendee_count')<small>{{ $message }}</small>@enderror</div>
+                <div><label for="rsvpMessage">Pesan (opsional)</label><textarea id="rsvpMessage" name="rsvp_message" maxlength="1000">{{ old('rsvp_message', $invitation['guest_rsvp']['message']) }}</textarea>@error('rsvp_message')<small>{{ $message }}</small>@enderror</div>
+                <button type="submit">Kirim Konfirmasi</button>
+            </form>
+        @else
+            <p>Gunakan tautan undangan personal untuk mengirim konfirmasi kehadiran.</p>
+        @endif
     </section>
     @endif
 
+    @if($invitation['wishes_enabled'])
     <section class="invitation-section wishes-section">
         <p class="section-kicker">Ucapan &amp; Doa</p>
         <h2>Berikan Ucapan</h2>
-        <form class="wish-form" onsubmit="event.preventDefault(); alert('Mockup: ucapan belum terhubung');">
-            <input name="name" placeholder="Nama Anda" aria-label="Nama Anda" required>
-            <textarea name="message" placeholder="Tulis ucapan dan doa..." aria-label="Ucapan dan doa" required></textarea>
+        @if(session('success'))<p role="status">{{ session('success') }}</p>@endif
+        <form class="wish-form" method="POST" action="{{ route('invitation.wishes', ['slug' => $invitation['slug']]) }}">
+            @csrf
+            @if($invitation['guest_token'])<input type="hidden" name="guest_token" value="{{ $invitation['guest_token'] }}">@endif
+            <input name="sender_name" value="{{ old('sender_name', $guestName) }}" placeholder="Nama Anda" aria-label="Nama Anda" required maxlength="255">
+            @error('sender_name')<small>{{ $message }}</small>@enderror
+            <textarea name="message" placeholder="Tulis ucapan dan doa..." aria-label="Ucapan dan doa" required maxlength="1500">{{ old('message') }}</textarea>
+            @error('message')<small>{{ $message }}</small>@enderror
             <button type="submit">Kirim Ucapan</button>
         </form>
         <div class="wish-list">
@@ -137,6 +154,7 @@ $guestName = request('to', $invitation['guest_name']);
             @endforeach
         </div>
     </section>
+    @endif
 
     <section class="invitation-section gift-section">
         <p class="section-kicker">Amplop Digital</p>

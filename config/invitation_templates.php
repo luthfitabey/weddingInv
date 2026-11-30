@@ -13,7 +13,8 @@ return [
         ],
         'fields' => [
             'title', 'guest_name', 'couple', 'events', 'stories', 'gallery',
-            'music', 'rsvp_enabled', 'wishes', 'gift_accounts', 'theme', 'seo',
+            'music', 'rsvp_enabled', 'rsvp_maybe_enabled', 'wishes_enabled',
+            'guest_token', 'guest_rsvp', 'wishes', 'gift_accounts', 'theme', 'seo',
         ],
     ],
     'floral-romantic' => [
@@ -26,7 +27,7 @@ return [
             'font_heading' => 'Cormorant Garamond',
             'font_body' => 'Inter',
         ],
-        'fields' => ['title', 'guest_name', 'couple', 'events', 'stories', 'gallery', 'music', 'rsvp_enabled', 'wishes', 'gift_accounts', 'theme', 'seo'],
+        'fields' => ['title', 'guest_name', 'couple', 'events', 'stories', 'gallery', 'music', 'rsvp_enabled', 'rsvp_maybe_enabled', 'wishes_enabled', 'guest_token', 'guest_rsvp', 'wishes', 'gift_accounts', 'theme', 'seo'],
     ],
     'classic-luxury' => [
         'view' => 'templates.classic-luxury.index',
@@ -38,7 +39,7 @@ return [
             'font_heading' => 'Cormorant Garamond',
             'font_body' => 'Inter',
         ],
-        'fields' => ['title', 'guest_name', 'couple', 'events', 'stories', 'gallery', 'music', 'rsvp_enabled', 'wishes', 'gift_accounts', 'theme', 'seo'],
+        'fields' => ['title', 'guest_name', 'couple', 'events', 'stories', 'gallery', 'music', 'rsvp_enabled', 'rsvp_maybe_enabled', 'wishes_enabled', 'guest_token', 'guest_rsvp', 'wishes', 'gift_accounts', 'theme', 'seo'],
     ],
     'traditional-javanese' => [
         'view' => 'templates.traditional-javanese.index',
@@ -50,7 +51,7 @@ return [
             'font_heading' => 'DM Serif Display',
             'font_body' => 'Inter',
         ],
-        'fields' => ['title', 'guest_name', 'couple', 'events', 'stories', 'gallery', 'music', 'rsvp_enabled', 'wishes', 'gift_accounts', 'theme', 'seo'],
+        'fields' => ['title', 'guest_name', 'couple', 'events', 'stories', 'gallery', 'music', 'rsvp_enabled', 'rsvp_maybe_enabled', 'wishes_enabled', 'guest_token', 'guest_rsvp', 'wishes', 'gift_accounts', 'theme', 'seo'],
     ],
     'modern-contemporary' => [
         'view' => 'templates.modern-contemporary.index',
@@ -62,6 +63,6 @@ return [
             'font_heading' => 'DM Serif Display',
             'font_body' => 'Inter',
         ],
-        'fields' => ['title', 'guest_name', 'couple', 'events', 'stories', 'gallery', 'music', 'rsvp_enabled', 'wishes', 'gift_accounts', 'theme', 'seo'],
+        'fields' => ['title', 'guest_name', 'couple', 'events', 'stories', 'gallery', 'music', 'rsvp_enabled', 'rsvp_maybe_enabled', 'wishes_enabled', 'guest_token', 'guest_rsvp', 'wishes', 'gift_accounts', 'theme', 'seo'],
     ],
 ];

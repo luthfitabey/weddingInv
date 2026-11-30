@@ -23,6 +23,7 @@ class UserInvitationController extends Controller
     {
         $invitations = Invitation::query()
             ->with(['template:id,name,slug'])
+            ->withCount('guests')
             ->where('user_id', auth()->id())
             ->latest()
             ->paginate(20);

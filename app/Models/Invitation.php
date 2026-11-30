@@ -22,6 +22,9 @@ class Invitation extends Model
         return [
             'status' => InvitationStatus::class,
             'published_at' => 'datetime',
+            'rsvp_enabled' => 'boolean',
+            'rsvp_maybe_enabled' => 'boolean',
+            'wishes_enabled' => 'boolean',
         ];
     }
 
@@ -63,5 +66,15 @@ class Invitation extends Model
     public function giftAccounts(): HasMany
     {
         return $this->hasMany(GiftAccount::class);
+    }
+
+    public function guests(): HasMany
+    {
+        return $this->hasMany(InvitationGuest::class);
+    }
+
+    public function wishes(): HasMany
+    {
+        return $this->hasMany(InvitationWish::class);
     }
 }

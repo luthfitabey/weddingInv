@@ -1,20 +1,20 @@
 <?php
 
-use App\Enums\InvitationStatus;
 use App\Http\Controllers\AdminTemplateController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\InvitationEngagementController;
+use App\Http\Controllers\InvitationGuestController;
+use App\Http\Controllers\InvitationSettingsController;
 use App\Http\Controllers\MidtransWebhookController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\PublicInvitationController;
 use App\Http\Controllers\TemplatePreviewController;
 use App\Http\Controllers\UserInvitationController;
-use App\Models\Invitation;
 use App\Models\Template;
-use App\Services\InvitationRenderer;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('public.home');
@@ -98,87 +98,37 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::post('/dashboard/invitations/{invitation}/publish', [UserInvitationController::class, 'publish'])->name('invitation.publish');
     Route::post('/dashboard/invitations/{invitation}/unpublish', [UserInvitationController::class, 'unpublish'])->name('invitation.unpublish');
     Route::delete('/dashboard/invitations/{invitation}', [UserInvitationController::class, 'destroy'])->name('invitation.destroy');
+
+    Route::get('/dashboard/invitations/{invitation}/guests', [InvitationGuestController::class, 'index'])->name('invitation.guests.index');
+    Route::get('/dashboard/invitations/{invitation}/guests/create', [InvitationGuestController::class, 'create'])->name('invitation.guests.create');
+    Route::post('/dashboard/invitations/{invitation}/guests', [InvitationGuestController::class, 'store'])->name('invitation.guests.store');
+    Route::get('/dashboard/invitations/{invitation}/guests/template', [InvitationGuestController::class, 'downloadTemplate'])->name('invitation.guests.template');
+    Route::post('/dashboard/invitations/{invitation}/guests/import/preview', [InvitationGuestController::class, 'importPreview'])->name('invitation.guests.import.preview');
+    Route::post('/dashboard/invitations/{invitation}/guests/import/{batch}', [InvitationGuestController::class, 'import'])->name('invitation.guests.import');
+    Route::get('/dashboard/invitations/{invitation}/guests/export', [InvitationGuestController::class, 'export'])->name('invitation.guests.export');
+    Route::post('/dashboard/invitations/{invitation}/guests/bulk-delete', [InvitationGuestController::class, 'bulkDelete'])->name('invitation.guests.bulk-delete');
+    Route::patch('/dashboard/invitations/{invitation}/guests/bulk-update', [InvitationGuestController::class, 'bulkUpdate'])->name('invitation.guests.bulk-update');
+    Route::post('/dashboard/invitations/{invitation}/guests/{guest}/regenerate-token', [InvitationGuestController::class, 'regenerateToken'])->name('invitation.guests.regenerate-token');
+    Route::get('/dashboard/invitations/{invitation}/guests/{guest}/qr', [InvitationGuestController::class, 'qr'])->name('invitation.guests.qr');
+    Route::get('/dashboard/invitations/{invitation}/guests/{guest}/qr/download', [InvitationGuestController::class, 'downloadQr'])->name('invitation.guests.qr.download');
+    Route::get('/dashboard/invitations/{invitation}/guests/{guest}/edit', [InvitationGuestController::class, 'edit'])->name('invitation.guests.edit');
+    Route::put('/dashboard/invitations/{invitation}/guests/{guest}', [InvitationGuestController::class, 'update'])->name('invitation.guests.update');
+    Route::delete('/dashboard/invitations/{invitation}/guests/{guest}', [InvitationGuestController::class, 'destroy'])->name('invitation.guests.destroy');
+    Route::post('/dashboard/invitations/{invitation}/check-in', [InvitationGuestController::class, 'checkIn'])->name('invitation.guests.check-in');
+
+    Route::get('/dashboard/invitations/{invitation}/rsvps', [InvitationEngagementController::class, 'rsvps'])->name('invitation.rsvps.index');
+    Route::get('/dashboard/invitations/{invitation}/rsvps/export', [InvitationEngagementController::class, 'exportRsvps'])->name('invitation.rsvps.export');
+    Route::get('/dashboard/invitations/{invitation}/wishes', [InvitationEngagementController::class, 'wishes'])->name('invitation.wishes.index');
+    Route::patch('/dashboard/invitations/{invitation}/wishes/{wish}', [InvitationEngagementController::class, 'moderateWish'])->name('invitation.wishes.moderate');
+    Route::delete('/dashboard/invitations/{invitation}/wishes/{wish}', [InvitationEngagementController::class, 'deleteWish'])->name('invitation.wishes.destroy');
+    Route::patch('/dashboard/invitations/{invitation}/engagement-settings', [InvitationSettingsController::class, 'update'])->name('invitation.engagement-settings');
 });
 
-Route::get('/invitation/{slug}', function (string $slug, InvitationRenderer $renderer) {
-    $invitation = Cache::remember('invitation.public.'.$slug, now()->addMinutes(30), function () use ($slug) {
-        $record = Invitation::query()
-            ->with(['template:id,registry_key,slug', 'contents', 'events', 'stories', 'galleries', 'music', 'giftAccounts'])
-            ->where('slug', $slug)
-            ->where('status', InvitationStatus::Published)
-            ->first();
-
-        if (! $record) {
-            return null;
-        }
-
-        $contents = $record->contents->keyBy('tab');
-        $main = $contents->get('data-utama')?->data ?? [];
-        $seo = $contents->get('seo-url')?->data ?? [];
-
-        return [
-            'title' => $main['title'] ?? $record->title,
-            'slug' => $record->slug,
-            'event_type' => $record->event_type,
-            'guest_name' => request('to') ?: $record->guest_name,
-            'couple' => $contents->get('profil-pasangan-pengundang')?->data['couple'] ?? [
-                ['name' => 'Nama Mempelai Pria', 'nickname' => 'Mempelai Pria', 'parents' => 'Putra dari kedua orang tua', 'photo' => null, 'instagram' => '@mempelai-pria'],
-                ['name' => 'Nama Mempelai Wanita', 'nickname' => 'Mempelai Wanita', 'parents' => 'Putri dari kedua orang tua', 'photo' => null, 'instagram' => '@mempelai-wanita'],
-            ],
-            'events' => ($record->events->isEmpty() ? collect([[
-                'type' => 'Akad',
-                'name' => 'Akad Nikah',
-                'starts_at' => '12 Desember 2026, 08.00 WIB',
-                'venue_name' => 'Lokasi Acara',
-                'address' => 'Alamat acara akan ditampilkan di sini',
-                'maps_url' => '#',
-            ]]) : $record->events)->map(fn ($event) => is_array($event) ? $event : [
-                'type' => $event->type,
-                'name' => $event->name,
-                'starts_at' => $event->starts_at?->format('d F Y, H.i').' WIB',
-                'venue_name' => $event->venue_name,
-                'address' => $event->address,
-                'maps_url' => $event->maps_url,
-            ])->all(),
-            'stories' => $record->stories->map(fn ($story) => [
-                'title' => $story->title,
-                'date_label' => $story->date_label,
-                'body' => $story->body,
-                'image' => $story->image_path,
-            ])->all(),
-            'gallery' => $record->galleries->map(fn ($photo) => [
-                'path' => $photo->path,
-                'caption' => $photo->caption,
-            ])->all(),
-            'music' => $record->music->map(fn ($music) => [
-                'title' => $music->title,
-                'path' => $music->path,
-                'autoplay' => $music->autoplay,
-            ])->first() ?? ['title' => null, 'path' => null, 'autoplay' => false],
-            'rsvp_enabled' => true,
-            'wishes' => [],
-            'gift_accounts' => $record->giftAccounts->map(fn ($gift) => [
-                'type' => $gift->type,
-                'provider_name' => $gift->provider_name,
-                'account_number' => $gift->account_number,
-                'account_name' => $gift->account_name,
-                'qris_path' => $gift->qris_path,
-            ])->all(),
-            'theme' => $contents->get('pengaturan-tampilan')?->data['theme'] ?? [],
-            'seo' => [
-                'title' => $seo['seo_title'] ?? $record->title,
-                'description' => $seo['seo_description'] ?? 'Undangan digital Elora Invitation.',
-                'og_image' => null,
-            ],
-        ];
-    });
-
-    abort_if($invitation === null, 404);
-
-    $record = Invitation::query()->where('slug', $slug)->firstOrFail();
-
-    return $renderer->render($record->template->registry_key, $invitation);
-})->name('invitation.public');
+Route::get('/invitation/{slug}', [PublicInvitationController::class, 'show'])->name('invitation.public');
+Route::post('/invitation/{slug}/rsvp', [InvitationEngagementController::class, 'submitRsvp'])
+    ->middleware('throttle:5,1')->name('invitation.rsvp');
+Route::post('/invitation/{slug}/wishes', [InvitationEngagementController::class, 'submitWish'])
+    ->middleware('throttle:5,1')->name('invitation.wishes');
 
 Route::middleware(['auth', 'active', 'verified', 'role:admin|super-admin', 'permission:templates.manage'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/templates', [AdminTemplateController::class, 'index'])->name('templates.index');

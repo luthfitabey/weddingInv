@@ -31,6 +31,15 @@ class InvitationRenderer
         $invitation['gallery'] = $invitation['gallery'] ?? [];
         $invitation['music'] = $invitation['music'] ?? ['title' => null, 'path' => null, 'autoplay' => false];
         $invitation['rsvp_enabled'] = (bool) ($invitation['rsvp_enabled'] ?? true);
+        $invitation['rsvp_maybe_enabled'] = (bool) ($invitation['rsvp_maybe_enabled'] ?? false);
+        $invitation['wishes_enabled'] = (bool) ($invitation['wishes_enabled'] ?? true);
+        $invitation['guest_token'] = $invitation['guest_token'] ?? null;
+        $invitation['guest_rsvp'] = array_merge([
+            'status' => 'pending',
+            'name' => $invitation['guest_name'],
+            'attendee_count' => 1,
+            'message' => null,
+        ], $invitation['guest_rsvp'] ?? []);
         $invitation['wishes'] = $invitation['wishes'] ?? [];
         $invitation['gift_accounts'] = $invitation['gift_accounts'] ?? [];
         $invitation['seo'] = array_merge([

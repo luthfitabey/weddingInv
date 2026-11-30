@@ -3,6 +3,8 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MockupController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\UserInvitationController;
+use App\Models\Invitation;
 use App\Support\MockupData;
 use Illuminate\Support\Facades\Route;
 
@@ -45,10 +47,26 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
     ];
     foreach ($userRoutes as $path => $title) {
         $role = $path === 'profile' ? ['auth', 'active'] : ['auth', 'active', 'verified', 'role:user'];
-        Route::get('/user/'.$path, $path === 'profile'
-            ? [ProfileController::class, 'edit']
-            : fn () => view('mockup.user.'.$path))
-            ->middleware($role)->name('user.'.$path);
+        $action = match ($path) {
+            'profile' => [ProfileController::class, 'edit'],
+            'invitations' => [UserInvitationController::class, 'index'],
+            'guests', 'rsvp', 'wishes' => function () use ($path) {
+                $invitation = Invitation::query()->where('user_id', auth()->id())->latest()->first();
+                if (! $invitation) {
+                    return redirect()->route('invitation.index');
+                }
+
+                $route = [
+                    'guests' => 'invitation.guests.index',
+                    'rsvp' => 'invitation.rsvps.index',
+                    'wishes' => 'invitation.wishes.index',
+                ][$path];
+
+                return redirect()->route($route, $invitation);
+            },
+            default => fn () => view('mockup.user.'.$path),
+        };
+        Route::get('/user/'.$path, $action)->middleware($role)->name('user.'.$path);
     }
 
     $adminRoutes = [

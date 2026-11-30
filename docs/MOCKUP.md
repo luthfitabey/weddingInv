@@ -58,6 +58,20 @@ Route utama:
 
 Bukti pembayaran manual disimpan pada disk `local` pada path `payment-proofs/{order_id}` dan tidak boleh dilayani sebagai aset publik.
 
+## Implementasi Produksi — Batch 4
+
+Batch 4 menambahkan model undangan dan konten, editor per tab, publish/unpublish, Policy kepemilikan, cache publik per slug, dan render publik `/invitation/{slug}?to=Nama+Tamu`.
+
+Route utama:
+
+- `/dashboard/invitations`
+- `/dashboard/invitations/{invitation}/editor`
+- `PUT /dashboard/invitations/{invitation}/tabs/{tab}`
+- `POST /dashboard/invitations/{invitation}/publish`
+- `POST /dashboard/invitations/{invitation}/unpublish`
+- `DELETE /dashboard/invitations/{invitation}`
+- `/invitation/{slug}?to=Nama+Tamu`
+
 ## Peta halaman
 
 - `/` - landing sementara lokal untuk mengakses indeks seluruh mockup; dapat dihapus setelah persetujuan.

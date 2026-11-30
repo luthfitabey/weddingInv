@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\InvitationStatus;
+use App\Http\Requests\InvitationTabRequest;
+use App\Models\Invitation;
+use App\Models\UserTemplateAccess;
+use App\Services\InvitationRenderer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class UserInvitationController extends Controller
+{
+    public function __construct(private readonly InvitationRenderer $renderer) {}
+
+    public function index(): View
+    {
+        $invitations = Invitation::query()
+            ->with(['template:id,name,slug'])
+            ->where('user_id', auth()->id())
+            ->latest()
+            ->paginate(20);
+
+        return view('mockup.user.invitations', ['invitations' => $invitations]);
+    }
+
+    public function create(): RedirectResponse
+    {
+        $access = UserTemplateAccess::query()->with('template')
+            ->where('user_id', auth()->id())
+            ->first();
+        abort_unless($access, 403);
+
+        $base = Str::slug($access->template->name.'-undangan');
+        $slug = $base;
+        $counter = 1;
+        while (Invitation::where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$counter++;
+        }
+
+        $invitation = Invitation::create([
+            'user_id' => auth()->id(),
+            'template_id' => $access->template_id,
+            'title' => $access->template->name,
+            'slug' => $slug,
+            'event_type' => 'Wedding',
+            'status' => InvitationStatus::Draft,
+            'guest_name' => 'Nama Tamu',
+        ]);
+
+        return redirect()->route('invitation.editor', $invitation);
+    }
+
+    public function editor(Invitation $invitation): View
+    {
+        Gate::authorize('view', $invitation);
+
+        return view('mockup.user.editor', [
+            'invitation' => $invitation->load([
+                'template', 'contents', 'events', 'stories',
+                'galleries', 'music', 'giftAccounts',
+            ]),
+        ]);
+    }
+
+    public function saveTab(InvitationTabRequest $request, Invitation $invitation, string $tab): JsonResponse
+    {
+        Gate::authorize('update', $invitation);
+
+        DB::transaction(function () use ($request, $invitation, $tab) {
+            $data = $request->validated();
+            $invitation->contents()->updateOrCreate(['tab' => $tab], ['data' => $data]);
+
+            foreach (['title', 'slug', 'event_type', 'guest_name'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $invitation->{$field} = $data[$field];
+                }
+            }
+            $invitation->save();
+        });
+
+        Cache::forget('invitation.public.'.$invitation->slug);
+
+        return response()->json(['saved' => true, 'status' => 'Tersimpan']);
+    }
+
+    public function publish(Invitation $invitation): RedirectResponse
+    {
+        Gate::authorize('publish', $invitation);
+        $invitation->update(['status' => InvitationStatus::Published, 'published_at' => now()]);
+        Cache::forget('invitation.public.'.$invitation->slug);
+
+        return back()->with('success', 'Undangan berhasil dipublikasikan.');
+    }
+
+    public function unpublish(Invitation $invitation): RedirectResponse
+    {
+        Gate::authorize('update', $invitation);
+        $invitation->update(['status' => InvitationStatus::Draft]);
+        Cache::forget('invitation.public.'.$invitation->slug);
+
+        return back()->with('success', 'Undangan kembali menjadi draf.');
+    }
+
+    public function destroy(Invitation $invitation): RedirectResponse
+    {
+        Gate::authorize('delete', $invitation);
+        $slug = $invitation->slug;
+        $invitation->delete();
+        Cache::forget('invitation.public.'.$slug);
+
+        return redirect()->route('invitation.index')->with('success', 'Undangan berhasil dihapus.');
+    }
+}

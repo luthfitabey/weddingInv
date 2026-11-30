@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Elora Invitation')</title>
+    <title>@yield('title', 'Elea’s Invitation')</title>
     <meta name="description" content="@yield('meta_description', 'Undangan digital elegan untuk momen istimewa Anda.')">
     <link rel="canonical" href="@yield('canonical', url()->current())">
     <meta property="og:type" content="website">
@@ -24,9 +24,8 @@
     @else
         <nav class="navbar navbar-expand-lg public-navbar" aria-label="Navigasi utama">
             <div class="container">
-                <a class="navbar-brand brand-mark" href="{{ Route::has('public.home') ? route('public.home') : route('mockup.index') }}">
-                    <span class="brand-symbol">E</span>
-                    <span>Elora</span>
+                <a class="navbar-brand brand-mark" href="{{ route('public.home') }}">
+                    <x-brand-logo />
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavigation" aria-controls="publicNavigation" aria-expanded="false" aria-label="Buka navigasi">
                     <i class="bi bi-list"></i>
@@ -61,7 +60,7 @@
             <div class="container py-5">
                 <div class="row g-4">
                     <div class="col-lg-5">
-                        <a class="brand-mark footer-brand" href="{{ route('public.home') }}"><span class="brand-symbol">E</span><span>Elora</span></a>
+                        <a class="brand-mark footer-brand" href="{{ route('public.home') }}"><x-brand-logo /></a>
                         <p class="mt-3 mb-0 text-white-50">Undangan digital elegan untuk momen yang paling berarti.</p>
                     </div>
                     <div class="col-6 col-lg-3">
@@ -77,7 +76,7 @@
                         <a href="{{ route('public.privacy') }}">Kebijakan Privasi</a>
                     </div>
                 </div>
-                <div class="footer-bottom mt-4 pt-3">&copy; {{ date('Y') }} Elora Invitation</div>
+                <div class="footer-bottom mt-4 pt-3">&copy; {{ date('Y') }} Elea’s Invitation</div>
             </div>
         </footer>
     @endif

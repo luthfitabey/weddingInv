@@ -1,7 +1,7 @@
 @extends('layouts.user-dashboard')
 @section('title','Editor Undangan')
 @section('content')
-<div class="editor-header"><div><a href="{{ route('mockup.user.invitations') }}" class="editor-back"><i class="bi bi-arrow-left"></i>Undangan Saya</a><h1>Pernikahan Aditya &amp; Kirana</h1></div><div class="save-state"><i class="bi bi-cloud-check"></i><span id="saveState">Tersimpan</span></div><div class="editor-actions"><button class="btn btn-dashboard-outline" data-mockup-action>Preview</button><button class="btn btn-dashboard" data-mockup-action>Publikasikan</button></div></div>
+<div class="editor-header"><div><a href="{{ route('mockup.user.invitations') }}" class="editor-back"><i class="bi bi-arrow-left"></i>Undangan Saya</a><h1>Pernikahan Aditya &amp; Kirana</h1></div><div class="save-state"><i class="bi bi-cloud-check"></i><span id="saveState">Tersimpan</span></div><div class="editor-actions"><a class="btn btn-dashboard-outline" href="{{ route('invitation.public', ['slug' => 'demo-aditya-kirana']) }}" target="_blank" rel="noopener">Preview</a><button class="btn btn-dashboard" data-mockup-action>Publikasikan</button></div></div>
 <div class="editor-layout">
     <aside class="editor-tabs" aria-label="Tab editor">
         @foreach(['Data utama','Profil pasangan/pengundang','Foto utama','Detail acara','Lokasi','Cerita perjalanan','Galeri foto','Musik','Susunan acara','RSVP','Ucapan','Amplop digital','Daftar rekening','Pengaturan tampilan','SEO & URL'] as $index => $tab)
@@ -16,7 +16,7 @@
     </div>
     <aside class="editor-preview-panel">
         <div class="preview-toolbar"><div class="device-toggle"><button class="active" data-preview-device="mobile"><i class="bi bi-phone"></i></button><button data-preview-device="desktop"><i class="bi bi-display"></i></button></div><span id="previewScale">360 × 720</span></div>
-        <div class="live-preview-frame mobile" id="livePreview"><div class="live-preview-cover"><small>THE WEDDING OF</small><strong>A <em>&amp;</em> K</strong><h2>Aditya &amp; Kirana</h2><p>12 Desember 2026</p><button>Buka Undangan</button></div></div>
+        <div class="live-preview-frame mobile" id="livePreview"><div class="live-preview-cover"><small>THE WEDDING OF</small><strong>A <em>&amp;</em> K</strong><h2>Aditya &amp; Kirana</h2><p>12 Desember 2026</p><a class="btn-dashboard" href="{{ route('invitation.public', ['slug' => 'demo-aditya-kirana']) }}" target="_blank" rel="noopener">Buka Undangan</a></div></div>
     </aside>
 </div>
 @push('scripts')

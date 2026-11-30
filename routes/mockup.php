@@ -5,8 +5,6 @@ use App\Support\MockupData;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
-    Route::get('/', [MockupController::class, 'index'])->name('index');
-
     Route::get('/home', fn () => view('mockup.public.home', ['stats' => MockupData::stats(), 'templates' => MockupData::templates()]))->name('home');
     Route::get('/templates', fn () => view('mockup.public.catalog', ['templates' => MockupData::templates()]))->name('templates');
     Route::get('/templates/detail/{slug?}', fn (string $slug = 'minimalist-elegant') => view('mockup.public.template-detail', ['slug' => $slug, 'templates' => MockupData::templates()]))->name('template.detail');

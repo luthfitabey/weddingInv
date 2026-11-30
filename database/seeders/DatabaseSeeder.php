@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use App\Models\TemplateCategory;
 use App\Models\Template;
 use App\Models\Package;
@@ -54,13 +53,6 @@ class DatabaseSeeder extends Seeder
         Role::findOrCreate('accounting')->givePermissionTo([
             'accounting.view', 'accounting.manage',
             'withdrawals.manage',
-        ]);
-
-        User::firstOrCreate([
-            'email' => 'test@example.com',
-        ], [
-            'name' => 'Test User',
-            'email' => 'test@example.com',
         ]);
 
         $categories = [
@@ -203,5 +195,7 @@ class DatabaseSeeder extends Seeder
         );
 
         PublicCmsService::forgetCache();
+
+        $this->call(DemoDataSeeder::class);
     }
 }

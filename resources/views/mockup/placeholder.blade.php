@@ -10,7 +10,7 @@
             <div class="eyebrow">Mockup UI</div>
             <h1>{{ $title }}</h1>
             <p>Halaman ini telah terdaftar dan akan dilengkapi pada batch implementasi berikutnya.</p>
-            <a class="btn btn-outline-gold" href="{{ route('mockup.index') }}"><i class="bi bi-arrow-left me-2"></i>Kembali ke Indeks</a>
+            <a class="btn btn-outline-gold" href="{{ route('public.home') }}"><i class="bi bi-arrow-left me-2"></i>Kembali ke Beranda</a>
         </div>
     </div>
 </section>

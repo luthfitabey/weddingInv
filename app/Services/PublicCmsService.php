@@ -16,18 +16,18 @@ use Illuminate\Support\Facades\Cache;
 
 class PublicCmsService
 {
-    public const CACHE_KEY = 'public.cms.home';
+    public const CACHE_KEY = 'public.cms.home.v2';
 
     public function home(): array
     {
-        return Cache::remember(self::CACHE_KEY, now()->addHour(), function () {
+        $cached = Cache::remember(self::CACHE_KEY, now()->addHour(), function () {
             $setting = Setting::query()->where('key', 'homepage.sections')->first();
             $sections = $setting ? json_decode((string) $setting->value, true) : [
                 'hero', 'stats', 'features', 'templates', 'how-to', 'pricing',
                 'portfolio', 'testimonials', 'faq',
             ];
 
-            return [
+            return json_encode([
                 'banners' => Banner::query()->where('is_active', true)->orderBy('sort_order')->get(),
                 'templates' => Template::query()->with('category')->where('is_active', true)
                     ->orderByDesc('is_featured')->orderBy('sort_order')->limit(8)->get(),
@@ -37,8 +37,10 @@ class PublicCmsService
                 'testimonials' => Testimonial::query()->where('is_active', true)->orderBy('sort_order')->limit(6)->get(),
                 'faqs' => Faq::query()->where('is_active', true)->orderBy('sort_order')->limit(6)->get(),
                 'sections' => is_array($sections) ? $sections : [],
-            ];
+            ], JSON_THROW_ON_ERROR);
         });
+
+        return (array) json_decode($cached, false, 512, JSON_THROW_ON_ERROR);
     }
 
     public function catalog(array $filters = []): LengthAwarePaginator

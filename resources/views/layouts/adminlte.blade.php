@@ -17,7 +17,7 @@
         <ul class="navbar-nav ml-auto"><li class="nav-item"><a class="nav-link" href="#"><i class="far fa-bell"></i></a></li><li class="nav-item"><a class="nav-link" href="#"><span class="admin-avatar">SA</span></a></li></ul>
     </nav>
     <aside class="main-sidebar elevation-4 sidebar-dark-gold">
-        <a href="{{ route('mockup.admin.dashboard') }}" class="brand-link"><span class="brand-text font-weight-light">Elora Admin</span></a>
+        <a href="{{ route('mockup.admin.dashboard') }}" class="brand-link"><x-brand-logo /><span class="brand-text font-weight-light">Admin</span></a>
         <div class="sidebar">
             <nav class="mt-2"><ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
                 <li class="nav-item"><a href="{{ route('mockup.admin.dashboard') }}" class="nav-link {{ request()->routeIs('mockup.admin.dashboard')?'active':'' }}"><i class="nav-icon fas fa-chart-pie"></i><p>Dashboard</p></a></li>

@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\MockupController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TemplatePreviewController;
@@ -15,13 +14,9 @@ use App\Models\Template;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
 
-if (app()->environment('local')) {
-    Route::get('/', [MockupController::class, 'index'])->name('landing.mockups');
-} else {
-    Route::get('/', [PublicController::class, 'home'])->name('public.home');
-}
+Route::get('/', [PublicController::class, 'home'])->name('public.home');
 
-Route::get('/home', [PublicController::class, 'home'])->name('public.home');
+Route::get('/home', [PublicController::class, 'home'])->name('public.home.alias');
 Route::get('/templates', [PublicController::class, 'catalog'])->name('public.templates');
 Route::get('/preview/template/{slug}', [TemplatePreviewController::class, 'publicPreview'])
     ->whereIn('slug', array_keys(config('invitation_templates', [])))

@@ -8,13 +8,6 @@ use Illuminate\View\View;
 
 class MockupController extends Controller
 {
-    public function index(): View
-    {
-        return view('mockup.index', [
-            'groups' => MockupData::mockupPages(),
-        ]);
-    }
-
     public function placeholder(Request $request, string $view, array $data = []): View
     {
         return view('mockup.placeholder', array_merge([

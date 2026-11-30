@@ -14,7 +14,7 @@
 </head>
 <body class="user-dashboard">
 <aside class="dashboard-sidebar" id="dashboardSidebar">
-    <a class="dashboard-brand" href="{{ route('mockup.user.dashboard') }}"><span>E</span><strong>Elora</strong></a>
+    <a class="dashboard-brand" href="{{ route('mockup.user.dashboard') }}"><x-brand-logo /></a>
     <nav class="dashboard-nav" aria-label="Navigasi dashboard">
         <a href="{{ route('mockup.user.dashboard') }}" class="{{ request()->routeIs('mockup.user.dashboard') ? 'active' : '' }}"><i class="bi bi-grid"></i><span>Dashboard</span></a>
         <a href="{{ route('mockup.user.templates') }}" class="{{ request()->routeIs('mockup.user.templates') ? 'active' : '' }}"><i class="bi bi-window-stack"></i><span>Template Saya</span></a>

@@ -73,6 +73,21 @@ DB_PASSWORD=
 
 MySQL XAMPP harus aktif sebelum menjalankan migrasi atau server Laravel.
 
+## Data demo lokal
+
+Jalankan `php artisan migrate --seed` untuk menyiapkan CMS dan data demo. Seeder bersifat idempotent dan menambahkan atau memperbarui baris demo tanpa menghapus data lain. Data demo hanya dibuat pada environment `local` atau `testing`.
+
+Akun lokal yang dibuat untuk pemeriksaan:
+
+| Peran | Email | Kata sandi |
+|---|---|---|
+| Super Admin | `demo.superadmin@example.test` | `Demo12345!` |
+| Admin | `demo.admin@example.test` | `Demo12345!` |
+| Accounting | `demo.accounting@example.test` | `Demo12345!` |
+| User | `demo.user@example.test` | `Demo12345!` |
+
+Undangan contoh yang sudah dipublikasikan dapat dilihat di `/invitation/demo-aditya-kirana?to=Nadya`. Halaman login dan sejumlah area dashboard masih berupa mockup, sehingga akun demo belum dapat dipakai untuk login sampai autentikasi UI terhubung.
+
 ## Implementasi Produksi — Batch 4
 
 Batch 4 menambahkan model undangan dan konten, editor per tab, publish/unpublish, Policy kepemilikan, cache publik per slug, dan render publik `/invitation/{slug}?to=Nama+Tamu`.
@@ -89,8 +104,7 @@ Route utama:
 
 ## Peta halaman
 
-- `/` - landing sementara lokal untuk mengakses indeks seluruh mockup; dapat dihapus setelah persetujuan.
-- `/mockup` - indeks seluruh area mockup.
+- `/` - landing page publik.
 - `/mockup/...` - halaman yang diimplementasikan bertahap per batch.
 - `/mockup/invitation/{slug}` - template undangan dari lima slug terdaftar.
 

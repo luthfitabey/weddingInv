@@ -4,12 +4,62 @@ namespace Tests\Feature;
 
 use App\Models\Template;
 use App\Models\TemplateCategory;
+use App\Services\PublicCmsService;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class PublicCmsTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_root_displays_public_landing_page_instead_of_mockup_index(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Cerita cinta Anda')
+            ->assertSee('alt="Elea’s Invitation"', false)
+            ->assertSee('images/eleas-invitation-logo.png', false)
+            ->assertDontSee('Indeks Semua Halaman Mockup');
+
+        $this->assertSame(url('/'), route('public.home'));
+    }
+
+    public function test_homepage_cache_round_trips_without_serializing_eloquent_collections(): void
+    {
+        config(['cache.default' => 'file']);
+        $cache = Cache::store('file');
+        $cache->forget(PublicCmsService::CACHE_KEY);
+
+        try {
+            $this->get('/')->assertOk();
+            $this->assertIsString($cache->get(PublicCmsService::CACHE_KEY));
+            $this->get('/')->assertOk();
+        } finally {
+            $cache->forget(PublicCmsService::CACHE_KEY);
+        }
+    }
+
+    public function test_demo_database_seeder_is_repeatable_and_creates_a_published_invitation(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseCount('orders', 4);
+        $this->assertDatabaseCount('invitations', 2);
+        $this->assertDatabaseHas('users', ['email' => 'demo.user@example.test']);
+        $this->assertDatabaseHas('orders', [
+            'invoice_number' => 'DEMO-INV-2026-001',
+            'status' => 'paid',
+        ]);
+
+        $this->get('/invitation/demo-aditya-kirana?to=Nadya')
+            ->assertOk()
+            ->assertSee('Nadya')
+            ->assertSee('Aditya')
+            ->assertSee('Akad Nikah');
+    }
 
     public function test_catalog_displays_seeded_templates_and_filters_by_category(): void
     {

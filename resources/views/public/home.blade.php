@@ -1,13 +1,13 @@
 @extends('layouts.public')
-@section('title','Elora Invitation - Undangan Digital Elegan')
+@section('title','Elea’s Invitation - Undangan Digital Elegan')
 @section('meta_description','Buat undangan digital elegan dengan template premium, RSVP, daftar tamu, dan amplop digital.')
 @section('content')
 <section class="public-hero">
     <div class="container">
         <div class="row align-items-center g-5">
             <div class="col-lg-6">
-                @if(($banners ?? collect())->isNotEmpty())
-                    @php($banner = $banners->first())
+                @if(!empty($banners))
+                    @php($banner = $banners[0])
                     <div class="eyebrow">{{ $banner->title ?: 'Undangan untuk hari istimewa' }}</div>
                     <h1>{{ $banner->subtitle ?: 'Cerita cinta Anda, dibungkus indah.' }}</h1>
                     <div class="d-flex flex-wrap gap-2">

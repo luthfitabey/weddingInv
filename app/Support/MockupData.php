@@ -81,6 +81,10 @@ class MockupData
                 ['title' => 'Login', 'route' => 'mockup.auth.login', 'status' => 'planned'],
                 ['title' => 'Registrasi', 'route' => 'mockup.auth.register', 'status' => 'planned'],
                 ['title' => 'Lupa Password', 'route' => 'mockup.auth.forgot', 'status' => 'planned'],
+                ['title' => 'Syarat dan Ketentuan', 'route' => 'mockup.terms', 'status' => 'planned'],
+                ['title' => 'Kebijakan Privasi', 'route' => 'mockup.privacy', 'status' => 'planned'],
+                ['title' => 'Error 404', 'route' => 'mockup.error.404', 'status' => 'planned'],
+                ['title' => 'Error 500', 'route' => 'mockup.error.500', 'status' => 'planned'],
             ],
             'Pembelian' => [
                 ['title' => 'Checkout', 'route' => 'mockup.checkout', 'status' => 'planned'],

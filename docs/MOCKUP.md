@@ -2,7 +2,10 @@
 
 ## Status
 
-Dokumen ini akan diperbarui pada akhir setiap batch. Pada Batch 1 disediakan fondasi route, data dummy, layout, komponen, dan indeks halaman mockup.
+Dokumen ini diperbarui pada akhir setiap batch.
+
+- Batch 1: fondasi route, data dummy, layout, komponen, dan indeks halaman mockup.
+- Batch 2: halaman situs publik, katalog dan detail template, pricing, kontak, auth, legal, error, serta alur pembayaran.
 
 ## Peta halaman
 

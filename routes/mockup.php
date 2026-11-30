@@ -1,29 +1,34 @@
 <?php
 
 use App\Http\Controllers\MockupController;
+use App\Support\MockupData;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
     Route::get('/', [MockupController::class, 'index'])->name('index');
 
-    Route::get('/home', fn () => app(MockupController::class)->routePlaceholder('Homepage'))->name('home');
-    Route::get('/templates', fn () => app(MockupController::class)->routePlaceholder('Katalog Template'))->name('templates');
-    Route::get('/templates/detail/{slug?}', fn (string $slug = 'minimalist-elegant') => app(MockupController::class)->routePlaceholder('Detail Template'))->name('template.detail');
-    Route::get('/templates/preview/{slug?}', fn (string $slug = 'minimalist-elegant') => app(MockupController::class)->routePlaceholder('Preview Template'))->name('template.preview');
-    Route::get('/pricing', fn () => app(MockupController::class)->routePlaceholder('Paket dan Harga'))->name('pricing');
-    Route::get('/portfolio', fn () => app(MockupController::class)->routePlaceholder('Portofolio'))->name('portfolio');
-    Route::get('/how-to', fn () => app(MockupController::class)->routePlaceholder('Cara Membuat Undangan'))->name('how-to');
-    Route::get('/faq', fn () => app(MockupController::class)->routePlaceholder('FAQ'))->name('faq');
-    Route::get('/contact', fn () => app(MockupController::class)->routePlaceholder('Kontak'))->name('contact');
-    Route::get('/auth/login', fn () => app(MockupController::class)->routePlaceholder('Login'))->name('auth.login');
-    Route::get('/auth/register', fn () => app(MockupController::class)->routePlaceholder('Registrasi'))->name('auth.register');
-    Route::get('/auth/forgot', fn () => app(MockupController::class)->routePlaceholder('Lupa Password'))->name('auth.forgot');
+    Route::get('/home', fn () => view('mockup.public.home', ['stats' => MockupData::stats(), 'templates' => MockupData::templates()]))->name('home');
+    Route::get('/templates', fn () => view('mockup.public.catalog', ['templates' => MockupData::templates()]))->name('templates');
+    Route::get('/templates/detail/{slug?}', fn (string $slug = 'minimalist-elegant') => view('mockup.public.template-detail', ['slug' => $slug, 'templates' => MockupData::templates()]))->name('template.detail');
+    Route::get('/templates/preview/{slug?}', fn (string $slug = 'minimalist-elegant') => view('mockup.public.template-preview', ['slug' => $slug, 'invitation' => MockupData::invitation()]))->name('template.preview');
+    Route::get('/pricing', fn () => view('mockup.public.pricing'))->name('pricing');
+    Route::get('/portfolio', fn () => view('mockup.public.portfolio'))->name('portfolio');
+    Route::get('/how-to', fn () => view('mockup.public.how-to'))->name('how-to');
+    Route::get('/faq', fn () => view('mockup.public.faq'))->name('faq');
+    Route::get('/contact', fn () => view('mockup.public.contact'))->name('contact');
+    Route::get('/auth/login', fn () => view('mockup.public.auth-login'))->name('auth.login');
+    Route::get('/auth/register', fn () => view('mockup.public.auth-register'))->name('auth.register');
+    Route::get('/auth/forgot', fn () => view('mockup.public.auth-forgot'))->name('auth.forgot');
+    Route::get('/terms', fn () => view('mockup.public.terms'))->name('terms');
+    Route::get('/privacy', fn () => view('mockup.public.privacy'))->name('privacy');
+    Route::get('/error/404', fn () => view('mockup.public.error-404'))->name('error.404');
+    Route::get('/error/500', fn () => view('mockup.public.error-500'))->name('error.500');
 
-    Route::get('/checkout', fn () => app(MockupController::class)->routePlaceholder('Checkout'))->name('checkout');
-    Route::get('/payment/instruction', fn () => app(MockupController::class)->routePlaceholder('Instruksi Pembayaran'))->name('payment.instruction');
-    Route::get('/payment/manual', fn () => app(MockupController::class)->routePlaceholder('Pembayaran Manual'))->name('payment.manual');
-    Route::get('/payment/status', fn () => app(MockupController::class)->routePlaceholder('Status Pembayaran'))->name('payment.status');
-    Route::get('/invoice', fn () => app(MockupController::class)->routePlaceholder('Invoice'))->name('invoice');
+    Route::get('/checkout', fn () => view('mockup.purchase.checkout'))->name('checkout');
+    Route::get('/payment/instruction', fn () => view('mockup.purchase.instruction'))->name('payment.instruction');
+    Route::get('/payment/manual', fn () => view('mockup.purchase.manual'))->name('payment.manual');
+    Route::get('/payment/status', fn () => view('mockup.purchase.status'))->name('payment.status');
+    Route::get('/invoice', fn () => view('mockup.purchase.invoice'))->name('invoice');
 
     Route::get('/invitation/{template}', [MockupController::class, 'invitation'])->name('invitation');
 

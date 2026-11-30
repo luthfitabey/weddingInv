@@ -1,0 +1,13 @@
+@extends('layouts.public')
+@section('title', 'Elora Invitation')
+@section('content')
+    @include('mockup.public.partials.hero')
+    @include('mockup.public.partials.stats')
+    @include('mockup.public.partials.features')
+    @include('mockup.public.partials.templates')
+    @include('mockup.public.partials.how-to')
+    @include('mockup.public.partials.pricing')
+    @include('mockup.public.partials.portfolio')
+    @include('mockup.public.partials.testimonials')
+    @include('mockup.public.partials.faq')
+@endsection

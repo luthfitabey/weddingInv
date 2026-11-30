@@ -59,7 +59,7 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         'settings' => 'Pengaturan dan Log',
     ];
     foreach ($adminRoutes as $path => $title) {
-        Route::get('/admin/'.$path, fn () => app(MockupController::class)->routePlaceholder($title))->name('admin.'.$path);
+        Route::get('/admin/'.$path, fn () => view('mockup.admin.page', ['section' => $path, 'title' => $title]))->name('admin.'.$path);
     }
 
     $accountingRoutes = [

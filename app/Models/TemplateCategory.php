@@ -21,4 +21,10 @@ class TemplateCategory extends Model
     {
         return $this->hasMany(Template::class, 'category_id');
     }
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => \App\Services\PublicCmsService::forgetCache());
+        static::deleted(fn () => \App\Services\PublicCmsService::forgetCache());
+    }
 }

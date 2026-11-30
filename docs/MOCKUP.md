@@ -30,6 +30,18 @@ php artisan db:seed --force
 php artisan test
 ```
 
+## Implementasi Produksi — Batch 2
+
+Batch 2 menambahkan registry lima template, renderer tunggal, factory preview, route preview, dan CRUD admin template/kategori.
+
+Peta route produksi utama:
+
+- `/preview/template/{slug}`
+- `/admin/templates`
+- `/admin/template-categories`
+
+Template registry didefinisikan di `config/invitation_templates.php`. Hanya registry key yang terdaftar dapat dirender. Renderer menolak key tidak dikenal dan tidak mengeksekusi file PHP dari input pengguna.
+
 ## Peta halaman
 
 - `/` - landing sementara lokal untuk mengakses indeks seluruh mockup; dapat dihapus setelah persetujuan.

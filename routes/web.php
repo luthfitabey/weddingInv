@@ -3,6 +3,8 @@
 use App\Http\Controllers\MockupController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\TemplatePreviewController;
+use App\Http\Controllers\AdminTemplateController;
 use App\Models\Template;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +16,9 @@ if (app()->environment('local')) {
 
 Route::get('/home', [PublicController::class, 'home'])->name('public.home');
 Route::get('/templates', [PublicController::class, 'catalog'])->name('public.templates');
+Route::get('/preview/template/{slug}', [TemplatePreviewController::class, 'publicPreview'])
+    ->whereIn('slug', array_keys(config('invitation_templates', [])))
+    ->name('public.template.preview');
 Route::get('/templates/{slug}', [PublicController::class, 'template'])->name('public.template');
 Route::get('/pricing', [PublicController::class, 'pricing'])->name('public.pricing');
 Route::get('/portfolio', [PublicController::class, 'portfolio'])->name('public.portfolio');
@@ -27,6 +32,18 @@ Route::get('/terms', fn () => app(PublicController::class)->page('terms'))->name
 Route::get('/privacy', fn () => app(PublicController::class)->page('privacy'))->name('public.privacy');
 
 Route::get('/robots.txt', fn () => response("# Elora Invitation\nUser-agent: *\nAllow: /\nSitemap: ".url('/sitemap.xml')."\n", 200, ['Content-Type' => 'text/plain']));
+
+Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/templates', [AdminTemplateController::class, 'index'])->name('templates.index');
+    Route::post('/templates', [AdminTemplateController::class, 'store'])->name('templates.store');
+    Route::put('/templates/{template}', [AdminTemplateController::class, 'update'])->name('templates.update');
+    Route::delete('/templates/{template}', [AdminTemplateController::class, 'destroy'])->name('templates.destroy');
+    Route::post('/templates/{template}/duplicate', [AdminTemplateController::class, 'duplicate'])->name('templates.duplicate');
+    Route::post('/templates/{template}/archive', [AdminTemplateController::class, 'archive'])->name('templates.archive');
+    Route::post('/template-categories', [AdminTemplateController::class, 'categoryStore'])->name('template-categories.store');
+    Route::put('/template-categories/{category}', [AdminTemplateController::class, 'categoryUpdate'])->name('template-categories.update');
+    Route::delete('/template-categories/{category}', [AdminTemplateController::class, 'categoryDestroy'])->name('template-categories.destroy');
+});
 Route::get('/sitemap.xml', function () {
     $urls = [
         url('/'),

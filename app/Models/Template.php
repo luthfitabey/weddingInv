@@ -30,4 +30,15 @@ class Template extends Model
     {
         return $this->belongsTo(TemplateCategory::class, 'category_id');
     }
+
+    protected static function booted(): void
+    {
+        static::saved(function () {
+            \App\Services\PublicCmsService::forgetCache();
+        });
+
+        static::deleted(function () {
+            \App\Services\PublicCmsService::forgetCache();
+        });
+    }
 }

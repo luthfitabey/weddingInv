@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'Elora Invitation')</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ asset('css/site.css') }}" rel="stylesheet">
+    @stack('styles')
+</head>
+<body class="site-body">
+    @hasSection('nav')
+        @yield('nav')
+    @else
+        <nav class="navbar navbar-expand-lg public-navbar" aria-label="Navigasi utama">
+            <div class="container">
+                <a class="navbar-brand brand-mark" href="{{ route('mockup.index') }}">
+                    <span class="brand-symbol">E</span>
+                    <span>Elora</span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavigation" aria-controls="publicNavigation" aria-expanded="false" aria-label="Buka navigasi">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div class="collapse navbar-collapse" id="publicNavigation">
+                    <ul class="navbar-nav mx-auto mb-3 mb-lg-0 gap-lg-2">
+                        <li class="nav-item"><a class="nav-link" href="{{ route('mockup.templates') }}">Template</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('mockup.pricing') }}">Harga</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('mockup.portfolio') }}">Portofolio</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('mockup.how-to') }}">Cara Membuat</a></li>
+                    </ul>
+                    <div class="d-flex gap-2">
+                        <a class="btn btn-outline-gold btn-sm" href="{{ route('mockup.auth.login') }}">Masuk</a>
+                        <a class="btn btn-gold btn-sm" href="{{ route('mockup.auth.register') }}">Daftar</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    @endif
+
+    <main>@yield('content')</main>
+
+    @hasSection('footer')
+        @yield('footer')
+    @else
+        <footer class="public-footer">
+            <div class="container py-5">
+                <div class="row g-4">
+                    <div class="col-lg-5">
+                        <a class="brand-mark footer-brand" href="{{ route('mockup.index') }}"><span class="brand-symbol">E</span><span>Elora</span></a>
+                        <p class="mt-3 mb-0 text-white-50">Undangan digital elegan untuk momen yang paling berarti.</p>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <h6>Platform</h6>
+                        <a href="{{ route('mockup.templates') }}">Template</a>
+                        <a href="{{ route('mockup.pricing') }}">Paket &amp; Harga</a>
+                        <a href="{{ route('mockup.faq') }}">FAQ</a>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <h6>Bantuan</h6>
+                        <a href="{{ route('mockup.contact') }}">Kontak</a>
+                        <a href="#">Syarat &amp; Ketentuan</a>
+                        <a href="#">Kebijakan Privasi</a>
+                    </div>
+                </div>
+                <div class="footer-bottom mt-4 pt-3">&copy; {{ date('Y') }} Elora Invitation</div>
+            </div>
+        </footer>
+    @endif
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="mockupToast" class="toast" role="status" aria-live="polite">
+            <div class="toast-body d-flex align-items-center gap-2">
+                <i class="bi bi-info-circle text-gold"></i>
+                <span>Mockup: aksi ini belum terhubung</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('click', function (event) {
+            const trigger = event.target.closest('[data-mockup-action]');
+            if (!trigger) return;
+            event.preventDefault();
+            const toastElement = document.getElementById('mockupToast');
+            if (toastElement && window.bootstrap) new bootstrap.Toast(toastElement).show();
+        });
+    </script>
+    @stack('scripts')
+</body>
+</html>

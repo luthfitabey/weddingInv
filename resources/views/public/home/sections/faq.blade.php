@@ -1,0 +1,4 @@
+<section class="public-section"><div class="container"><div class="row g-5"><div class="col-lg-4"><x-page-header eyebrow="FAQ" title="Pertanyaan umum" /></div><div class="col-lg-8"><div class="accordion accordion-flush" id="homeFaq">
+    @forelse($faqs as $index => $faq)<div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button {{ $index ? 'collapsed' : '' }}" data-bs-toggle="collapse" data-bs-target="#homeFaq{{ $index }}">{{ $faq->question }}</button></h2><div id="homeFaq{{ $index }}" class="accordion-collapse collapse {{ $index ? '' : 'show' }}" data-bs-parent="#homeFaq"><div class="accordion-body">{{ $faq->answer }}</div></div></div>
+    @empty<x-empty-state title="Belum ada FAQ" message="Pertanyaan umum akan ditampilkan di sini." />@endforelse
+</div></div></div></div></section>

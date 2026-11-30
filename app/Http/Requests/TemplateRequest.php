@@ -25,6 +25,7 @@ class TemplateRequest extends FormRequest
             'price' => ['required', 'integer', 'min:0'],
             'is_premium' => ['sometimes', 'boolean'],
             'is_featured' => ['sometimes', 'boolean'],
+            'is_popular' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'thumbnail' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -37,6 +38,7 @@ class TemplateRequest extends FormRequest
         $this->merge([
             'is_premium' => $this->boolean('is_premium'),
             'is_featured' => $this->boolean('is_featured'),
+            'is_popular' => $this->boolean('is_popular'),
             'is_active' => $this->boolean('is_active'),
         ]);
     }

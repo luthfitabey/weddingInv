@@ -12,6 +12,7 @@ class Payment extends Model
     protected $fillable = [
         'order_id', 'method', 'status', 'gateway_payment_type',
         'gateway_transaction_id', 'proof_path', 'rejection_reason', 'verified_at',
+        'verified_by',
     ];
 
     protected function casts(): array
@@ -27,5 +28,10 @@ class Payment extends Model
     public function logs(): HasMany
     {
         return $this->hasMany(PaymentLog::class);
+    }
+
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
     }
 }

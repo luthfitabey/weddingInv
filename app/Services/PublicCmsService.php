@@ -18,6 +18,8 @@ class PublicCmsService
 {
     public const CACHE_KEY = 'public.cms.home.v2';
 
+    public const SETTINGS_CACHE_KEY = 'public.cms.settings.v1';
+
     public function home(): array
     {
         $cached = Cache::remember(self::CACHE_KEY, now()->addHour(), function () {
@@ -26,6 +28,12 @@ class PublicCmsService
                 'hero', 'stats', 'features', 'templates', 'how-to', 'pricing',
                 'portfolio', 'testimonials', 'faq',
             ];
+
+            $allowedSections = ['hero', 'stats', 'features', 'templates', 'how-to', 'pricing', 'portfolio', 'testimonials', 'faq'];
+            $sections = array_values(array_filter(
+                is_array($sections) ? $sections : [],
+                fn ($section) => is_string($section) && in_array($section, $allowedSections, true)
+            ));
 
             return json_encode([
                 'banners' => Banner::query()->where('is_active', true)->orderBy('sort_order')->get(),
@@ -36,7 +44,7 @@ class PublicCmsService
                 'portfolios' => Portfolio::query()->where('is_active', true)->orderBy('sort_order')->limit(8)->get(),
                 'testimonials' => Testimonial::query()->where('is_active', true)->orderBy('sort_order')->limit(6)->get(),
                 'faqs' => Faq::query()->where('is_active', true)->orderBy('sort_order')->limit(6)->get(),
-                'sections' => is_array($sections) ? $sections : [],
+                'sections' => $sections,
             ], JSON_THROW_ON_ERROR);
         });
 
@@ -71,7 +79,7 @@ class PublicCmsService
 
         $sort = $filters['sort'] ?? 'terbaru';
         match ($sort) {
-            'terpopuler' => $query->orderByDesc('is_featured')->orderByDesc('sort_order'),
+            'terpopuler' => $query->orderByDesc('is_popular')->orderByDesc('is_featured')->orderByDesc('sort_order'),
             'harga-rendah' => $query->orderBy('price'),
             'harga-tinggi' => $query->orderByDesc('price'),
             default => $query->latest(),
@@ -110,8 +118,22 @@ class PublicCmsService
         return Faq::query()->where('is_active', true)->orderBy('sort_order')->get();
     }
 
+    public function settings(): array
+    {
+        return Cache::remember(self::SETTINGS_CACHE_KEY, now()->addHour(), fn () => Setting::query()
+            ->whereIn('key', [
+                'brand.name', 'brand.contact_email', 'brand.whatsapp', 'brand.phone',
+                'brand.facebook', 'brand.instagram', 'brand.tiktok',
+                'brand.logo_path', 'brand.favicon_path',
+                'seo.default_title', 'seo.default_description',
+            ])
+            ->pluck('value', 'key')
+            ->all());
+    }
+
     public static function forgetCache(): void
     {
         Cache::forget(self::CACHE_KEY);
+        Cache::forget(self::SETTINGS_CACHE_KEY);
     }
 }

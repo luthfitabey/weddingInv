@@ -1,0 +1,1 @@
+<form method="POST" action="{{ route('admin.cms.destroy', [$resource, $item->id]) }}" class="d-inline" onsubmit="return confirm('Hapus konten ini?')">@csrf @method('DELETE')<button class="btn btn-xs btn-outline-danger">Hapus</button></form>

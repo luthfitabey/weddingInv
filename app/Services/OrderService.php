@@ -4,9 +4,10 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
-use App\Models\Payment;
+use App\Models\OrderStatusHistory;
 use App\Models\Template;
 use App\Models\Voucher;
+use App\Models\VoucherRedemption;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -29,16 +30,42 @@ class OrderService
                 if (! $voucher || ($voucher->starts_at && now()->lt($voucher->starts_at)) || ($voucher->expires_at && now()->gt($voucher->expires_at))) {
                     throw ValidationException::withMessages(['voucher' => 'Voucher tidak tersedia atau sudah kedaluwarsa.']);
                 }
-                if ($voucher->quota !== null && $voucher->used_count >= $voucher->quota) {
+                $this->releaseExpiredReservations($voucher->id);
+                $reservedUses = VoucherRedemption::query()
+                    ->where('voucher_id', $voucher->id)
+                    ->where('status', 'reserved')
+                    ->whereHas('order', fn ($query) => $query->where('status', OrderStatus::Pending)->where('expires_at', '>', now()))
+                    ->count();
+                if ($voucher->quota !== null && $voucher->used_count + $reservedUses >= $voucher->quota) {
                     throw ValidationException::withMessages(['voucher' => 'Kuota voucher sudah habis.']);
                 }
                 if ($subtotal < (int) $voucher->minimum_order) {
                     throw ValidationException::withMessages(['voucher' => 'Pesanan belum memenuhi minimum voucher.']);
                 }
+                if ($voucher->per_user_limit !== null && VoucherRedemption::query()
+                    ->where('voucher_id', $voucher->id)
+                    ->where('user_id', $userId)
+                    ->where(function ($query) {
+                        $query->where('status', 'redeemed')
+                            ->orWhere(fn ($reserved) => $reserved->where('status', 'reserved')
+                                ->whereHas('order', fn ($order) => $order->where('status', OrderStatus::Pending)->where('expires_at', '>', now())));
+                    })
+                    ->count() >= $voucher->per_user_limit) {
+                    throw ValidationException::withMessages(['voucher' => 'Anda sudah menggunakan voucher ini sesuai batas yang diizinkan.']);
+                }
+                if ($voucher->eligible_template_ids && ! in_array($template->id, array_map('intval', $voucher->eligible_template_ids), true)) {
+                    throw ValidationException::withMessages(['voucher' => 'Voucher tidak berlaku untuk template ini.']);
+                }
+                if ($voucher->eligible_category_ids && ! in_array((int) $template->category_id, array_map('intval', $voucher->eligible_category_ids), true)) {
+                    throw ValidationException::withMessages(['voucher' => 'Voucher tidak berlaku untuk kategori template ini.']);
+                }
 
                 $discount = $voucher->type === 'percentage'
                     ? (int) round($subtotal * ((int) $voucher->value / 100))
                     : (int) $voucher->value;
+                if ($voucher->maximum_discount !== null) {
+                    $discount = min($discount, (int) $voucher->maximum_discount);
+                }
                 $discount = min($discount, $subtotal);
             }
 
@@ -57,12 +84,28 @@ class OrderService
                 'voucher_id' => $voucher?->id,
                 'expires_at' => now()->addHours(24),
             ]);
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'new_status' => OrderStatus::Pending->value,
+                'source' => 'checkout',
+                'note' => 'Order dibuat.',
+            ]);
 
             $order->items()->create([
                 'template_id' => $template->id,
                 'name' => $template->name,
                 'unit_price' => $template->price,
                 'quantity' => 1,
+                'product_type' => 'template',
+                'product_snapshot' => [
+                    'slug' => $template->slug,
+                    'registry_key' => $template->registry_key,
+                    'event_type' => $template->event_type,
+                    'category' => $template->category?->name,
+                    'subtotal' => $subtotal,
+                    'discount' => $discount,
+                    'total' => $total,
+                ],
             ]);
 
             $order->payments()->create([
@@ -71,10 +114,27 @@ class OrderService
             ]);
 
             if ($voucher) {
-                $voucher->increment('used_count');
+                VoucherRedemption::query()->create([
+                    'voucher_id' => $voucher->id,
+                    'user_id' => $userId,
+                    'order_id' => $order->id,
+                    'status' => 'reserved',
+                ]);
             }
 
             return $order->load(['items.template', 'payment', 'voucher']);
         });
+    }
+
+    private function releaseExpiredReservations(int $voucherId): void
+    {
+        VoucherRedemption::query()
+            ->where('voucher_id', $voucherId)
+            ->where('status', 'reserved')
+            ->whereHas('order', fn ($query) => $query->where(function ($order) {
+                $order->where('status', '!=', OrderStatus::Pending)
+                    ->orWhere('expires_at', '<=', now());
+            }))
+            ->update(['status' => 'released']);
     }
 }

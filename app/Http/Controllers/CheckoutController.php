@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Http\Requests\CheckoutRequest;
 use App\Http\Requests\ManualPaymentRequest;
 use App\Models\Order;
 use App\Models\Template;
 use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CheckoutController extends Controller
@@ -55,7 +58,18 @@ class CheckoutController extends Controller
         abort_unless(auth()->id() === $order->user_id, 403);
 
         $payment = $order->payments()->latest('id')->firstOrFail();
+        if (
+            $payment->method !== 'manual'
+            || ! in_array($payment->status, [PaymentStatus::Pending, PaymentStatus::PendingVerification], true)
+            || $order->status !== OrderStatus::Pending
+        ) {
+            throw ValidationException::withMessages(['proof' => 'Bukti pembayaran tidak dapat diubah setelah transaksi diproses.']);
+        }
+
         $proofPath = $request->file('proof')->store('payment-proofs/'.$order->id, 'local');
+        if ($payment->proof_path) {
+            Storage::disk('local')->delete($payment->proof_path);
+        }
 
         $payment->update([
             'status' => 'pending_verification',

@@ -69,20 +69,21 @@ Route::middleware('web')->prefix('mockup')->name('mockup.')->group(function () {
         Route::get('/user/'.$path, $action)->middleware($role)->name('user.'.$path);
     }
 
-    $adminRoutes = [
-        'dashboard' => 'Dashboard Admin',
-        'users' => 'User Admin',
-        'templates' => 'Template Admin',
-        'categories' => 'Kategori Template',
-        'packages' => 'Paket',
-        'vouchers' => 'Voucher',
-        'transactions' => 'Transaksi dan Pembayaran',
-        'cms' => 'CMS',
-        'settings' => 'Pengaturan dan Log',
+    $adminRedirects = [
+        'dashboard' => ['admin.dashboard', 'dashboard.view'],
+        'users' => ['admin.users.index', 'users.view'],
+        'templates' => ['admin.templates.index', 'templates.manage'],
+        'categories' => ['admin.templates.index', 'templates.manage'],
+        'packages' => ['admin.packages.index', 'packages.manage'],
+        'vouchers' => ['admin.vouchers.index', 'vouchers.manage'],
+        'transactions' => ['admin.transactions.index', 'orders.view'],
+        'cms' => ['admin.cms.index', 'cms.manage'],
+        'settings' => ['admin.settings.index', 'settings.manage'],
     ];
-    foreach ($adminRoutes as $path => $title) {
-        Route::get('/admin/'.$path, fn () => view('mockup.admin.page', ['section' => $path, 'title' => $title]))
-            ->middleware(['auth', 'active', 'verified', 'role:admin|super-admin'])->name('admin.'.$path);
+    foreach ($adminRedirects as $path => [$destination, $permission]) {
+        Route::get('/admin/'.$path, fn () => redirect()->route($destination))
+            ->middleware(['auth', 'active', 'verified', 'role:admin|super-admin', 'permission:'.$permission])
+            ->name('admin.'.$path);
     }
 
     $accountingRoutes = [

@@ -2,22 +2,22 @@
 
 namespace Database\Seeders;
 
-use App\Models\TemplateCategory;
-use App\Models\Template;
-use App\Models\Package;
-use App\Models\PackageFeature;
 use App\Models\Banner;
 use App\Models\Faq;
-use App\Models\Testimonial;
-use App\Models\Portfolio;
+use App\Models\Package;
+use App\Models\PackageFeature;
 use App\Models\Page;
+use App\Models\Portfolio;
 use App\Models\Setting;
+use App\Models\Template;
+use App\Models\TemplateCategory;
+use App\Models\Testimonial;
 use App\Services\PublicCmsService;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class DatabaseSeeder extends Seeder
 {
@@ -28,11 +28,15 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $permissions = [
+            'dashboard.view',
+            'users.view', 'users.manage',
             'templates.view', 'templates.manage',
-            'users.manage', 'orders.manage', 'payments.verify',
+            'packages.manage', 'vouchers.manage',
+            'orders.view', 'orders.manage', 'payments.verify',
+            'cms.manage', 'settings.manage',
             'accounting.view', 'accounting.manage',
             'withdrawals.approve', 'withdrawals.manage',
             'security.manage', 'audit.view',
@@ -47,8 +51,10 @@ class DatabaseSeeder extends Seeder
 
         Role::findOrCreate('super-admin')->givePermissionTo(Permission::all());
         Role::findOrCreate('admin')->givePermissionTo([
-            'templates.view', 'templates.manage', 'users.manage',
-            'orders.manage', 'payments.verify',
+            'dashboard.view', 'users.view', 'users.manage',
+            'templates.view', 'templates.manage', 'packages.manage',
+            'vouchers.manage', 'orders.view', 'orders.manage',
+            'payments.verify', 'cms.manage', 'settings.manage', 'audit.view',
         ]);
         Role::findOrCreate('accounting')->givePermissionTo([
             'accounting.view', 'accounting.manage',

@@ -1,6 +1,10 @@
 <?php
 
+use App\Http\Controllers\AdminCmsController;
+use App\Http\Controllers\AdminCommerceController;
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminTemplateController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContactController;
@@ -29,6 +33,7 @@ Route::get('/pricing', [PublicController::class, 'pricing'])->name('public.prici
 Route::get('/portfolio', [PublicController::class, 'portfolio'])->name('public.portfolio');
 Route::get('/faq', [PublicController::class, 'faq'])->name('public.faq');
 Route::get('/how-to', fn () => view('mockup.public.how-to'))->name('public.how-to');
+Route::get('/pages/{slug}', [PublicController::class, 'page'])->where('slug', '^(?!terms$|privacy$)[a-z0-9-]+$')->name('public.page');
 Route::get('/contact', [ContactController::class, 'create'])->name('public.contact');
 Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:5,1')
@@ -130,16 +135,69 @@ Route::post('/invitation/{slug}/rsvp', [InvitationEngagementController::class, '
 Route::post('/invitation/{slug}/wishes', [InvitationEngagementController::class, 'submitWish'])
     ->middleware('throttle:5,1')->name('invitation.wishes');
 
-Route::middleware(['auth', 'active', 'verified', 'role:admin|super-admin', 'permission:templates.manage'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/templates', [AdminTemplateController::class, 'index'])->name('templates.index');
-    Route::post('/templates', [AdminTemplateController::class, 'store'])->name('templates.store');
-    Route::put('/templates/{template}', [AdminTemplateController::class, 'update'])->name('templates.update');
-    Route::delete('/templates/{template}', [AdminTemplateController::class, 'destroy'])->name('templates.destroy');
-    Route::post('/templates/{template}/duplicate', [AdminTemplateController::class, 'duplicate'])->name('templates.duplicate');
-    Route::post('/templates/{template}/archive', [AdminTemplateController::class, 'archive'])->name('templates.archive');
-    Route::post('/template-categories', [AdminTemplateController::class, 'categoryStore'])->name('template-categories.store');
-    Route::put('/template-categories/{category}', [AdminTemplateController::class, 'categoryUpdate'])->name('template-categories.update');
-    Route::delete('/template-categories/{category}', [AdminTemplateController::class, 'categoryDestroy'])->name('template-categories.destroy');
+Route::middleware(['auth', 'active', 'verified', 'role:admin|super-admin', 'admin.activity'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/dashboard', AdminDashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
+
+    Route::middleware('permission:users.view')->group(function () {
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('/users/{user}', [AdminUserController::class, 'show'])->name('users.show');
+    });
+    Route::middleware('permission:users.manage')->group(function () {
+        Route::patch('/users/{user}/status', [AdminUserController::class, 'updateStatus'])->name('users.status');
+        Route::post('/users/{user}/password-reset', [AdminUserController::class, 'sendPasswordReset'])->name('users.password-reset');
+    });
+
+    Route::middleware('permission:templates.manage')->group(function () {
+        Route::get('/templates', [AdminTemplateController::class, 'index'])->name('templates.index');
+        Route::post('/templates', [AdminTemplateController::class, 'store'])->name('templates.store');
+        Route::get('/templates/{template}/edit', [AdminTemplateController::class, 'edit'])->name('templates.edit');
+        Route::put('/templates/{template}', [AdminTemplateController::class, 'update'])->name('templates.update');
+        Route::delete('/templates/{template}', [AdminTemplateController::class, 'destroy'])->name('templates.destroy');
+        Route::post('/templates/{template}/duplicate', [AdminTemplateController::class, 'duplicate'])->name('templates.duplicate');
+        Route::post('/templates/{template}/archive', [AdminTemplateController::class, 'archive'])->name('templates.archive');
+        Route::post('/template-categories', [AdminTemplateController::class, 'categoryStore'])->name('template-categories.store');
+        Route::put('/template-categories/{category}', [AdminTemplateController::class, 'categoryUpdate'])->name('template-categories.update');
+        Route::delete('/template-categories/{category}', [AdminTemplateController::class, 'categoryDestroy'])->name('template-categories.destroy');
+    });
+
+    Route::middleware('permission:packages.manage')->group(function () {
+        Route::get('/packages', [AdminCommerceController::class, 'packages'])->name('packages.index');
+        Route::post('/packages', [AdminCommerceController::class, 'storePackage'])->name('packages.store');
+        Route::put('/packages/{package}', [AdminCommerceController::class, 'updatePackage'])->name('packages.update');
+        Route::delete('/packages/{package}', [AdminCommerceController::class, 'destroyPackage'])->name('packages.destroy');
+    });
+
+    Route::middleware('permission:vouchers.manage')->group(function () {
+        Route::get('/vouchers', [AdminCommerceController::class, 'vouchers'])->name('vouchers.index');
+        Route::post('/vouchers', [AdminCommerceController::class, 'storeVoucher'])->name('vouchers.store');
+        Route::put('/vouchers/{voucher}', [AdminCommerceController::class, 'updateVoucher'])->name('vouchers.update');
+        Route::delete('/vouchers/{voucher}', [AdminCommerceController::class, 'destroyVoucher'])->name('vouchers.destroy');
+    });
+
+    Route::middleware('permission:orders.view')->group(function () {
+        Route::get('/transactions', [AdminCommerceController::class, 'transactions'])->name('transactions.index');
+        Route::get('/transactions/{order}', [AdminCommerceController::class, 'showOrder'])->name('transactions.show');
+    });
+    Route::middleware('permission:payments.verify')->group(function () {
+        Route::get('/payments/{payment}/proof', [AdminCommerceController::class, 'paymentProof'])->name('payments.proof');
+        Route::post('/payments/{payment}/verify', [AdminCommerceController::class, 'verifyPayment'])->name('payments.verify');
+        Route::post('/payments/{payment}/reject', [AdminCommerceController::class, 'rejectPayment'])->name('payments.reject');
+    });
+
+    Route::middleware('permission:cms.manage')->group(function () {
+        Route::get('/cms', [AdminCmsController::class, 'index'])->name('cms.index');
+        Route::post('/cms/{resource}', [AdminCmsController::class, 'store'])->name('cms.store');
+        Route::put('/cms/{resource}/{id}', [AdminCmsController::class, 'update'])->whereNumber('id')->name('cms.update');
+        Route::delete('/cms/{resource}/{id}', [AdminCmsController::class, 'destroy'])->name('cms.destroy');
+        Route::put('/cms/homepage/sections', [AdminCmsController::class, 'updateHomepage'])->name('cms.homepage.update');
+        Route::get('/cms/pages/{page}/preview', [AdminCmsController::class, 'previewPage'])->name('cms.pages.preview');
+    });
+
+    Route::middleware('permission:settings.manage')->group(function () {
+        Route::get('/settings', [AdminCmsController::class, 'settings'])->name('settings.index');
+        Route::put('/settings', [AdminCmsController::class, 'updateSettings'])->name('settings.update');
+    });
+    Route::get('/audit', [AdminCmsController::class, 'audit'])->middleware('permission:audit.view')->name('audit.index');
 });
 Route::get('/sitemap.xml', function () {
     $urls = [

@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
 use App\Models\PaymentLog;
+use App\Models\Voucher;
+use App\Models\VoucherRedemption;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -35,11 +38,14 @@ class PaymentWebhookService
                 throw ValidationException::withMessages(['order_id' => 'Order tidak ditemukan.']);
             }
 
-            if ((int) $grossAmount !== (int) $order->total) {
+            if (! is_numeric($grossAmount) || (float) $grossAmount !== (float) $order->total) {
                 throw ValidationException::withMessages(['gross_amount' => 'Nominal pembayaran tidak cocok.']);
             }
 
             $payment = $order->payments()->lockForUpdate()->latest('id')->first();
+            if (! $payment || $payment->method === 'manual') {
+                throw ValidationException::withMessages(['order_id' => 'Order ini tidak menggunakan pembayaran Midtrans.']);
+            }
             $idempotencyKey = $gatewayOrderId.':'.$statusCode.':'.$grossAmount.':'.($payload['transaction_id'] ?? '');
 
             if (PaymentLog::query()->where('idempotency_key', $idempotencyKey)->exists()) {
@@ -63,6 +69,7 @@ class PaymentWebhookService
                 if ($order->status === OrderStatus::Paid) {
                     return;
                 }
+                $previousStatus = $order->status->value;
                 $order->update([
                     'status' => OrderStatus::Paid,
                     'paid_at' => now(),
@@ -73,20 +80,66 @@ class PaymentWebhookService
                     'gateway_transaction_id' => $payload['transaction_id'] ?? null,
                     'verified_at' => now(),
                 ]);
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'previous_status' => $previousStatus,
+                    'new_status' => OrderStatus::Paid->value,
+                    'source' => 'midtrans',
+                    'note' => 'Status diperbarui dari notifikasi Midtrans tervalidasi.',
+                ]);
+                $this->redeemVoucher($order->id);
                 $this->access->activatePaidOrder($order);
             } elseif (in_array($transactionStatus, ['deny', 'cancel', 'failure'], true)) {
                 if ($order->status === OrderStatus::Paid) {
                     return;
                 }
+                $previousStatus = $order->status->value;
                 $order->update(['status' => OrderStatus::Failed]);
                 $payment->update(['status' => PaymentStatus::Failed]);
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'previous_status' => $previousStatus,
+                    'new_status' => OrderStatus::Failed->value,
+                    'source' => 'midtrans',
+                    'note' => 'Status diperbarui dari notifikasi Midtrans tervalidasi.',
+                ]);
+                $this->releaseVoucher($order->id);
             } elseif ($transactionStatus === 'expire') {
                 if ($order->status === OrderStatus::Paid) {
                     return;
                 }
+                $previousStatus = $order->status->value;
                 $order->update(['status' => OrderStatus::Expired]);
                 $payment->update(['status' => PaymentStatus::Expired]);
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'previous_status' => $previousStatus,
+                    'new_status' => OrderStatus::Expired->value,
+                    'source' => 'midtrans',
+                    'note' => 'Status diperbarui dari notifikasi Midtrans tervalidasi.',
+                ]);
+                $this->releaseVoucher($order->id);
             }
         });
+    }
+
+    private function redeemVoucher(int $orderId): void
+    {
+        $redemption = VoucherRedemption::query()->where('order_id', $orderId)->lockForUpdate()->first();
+        if (! $redemption || $redemption->status !== 'reserved') {
+            return;
+        }
+
+        $redemption->update(['status' => 'redeemed']);
+        Voucher::query()->whereKey($redemption->voucher_id)->increment('used_count');
+    }
+
+    private function releaseVoucher(int $orderId): void
+    {
+        VoucherRedemption::query()
+            ->where('order_id', $orderId)
+            ->where('status', 'reserved')
+            ->lockForUpdate()
+            ->update(['status' => 'released']);
     }
 }

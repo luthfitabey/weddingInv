@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\ApplyMailSettings;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\LogAdminActivity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,10 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [ApplyMailSettings::class]);
         $middleware->alias([
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
             'active' => EnsureAccountIsActive::class,
+            'admin.activity' => LogAdminActivity::class,
         ]);
         $middleware->validateCsrfTokens(except: [
             'webhooks/midtrans',

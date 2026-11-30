@@ -3,14 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
-use App\Models\Payment;
 use App\Models\Template;
-use App\Models\UserTemplateAccess;
+use App\Models\User;
 use App\Models\Voucher;
 use App\Services\OrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PaymentWebhookTest extends TestCase
@@ -37,7 +36,7 @@ class PaymentWebhookTest extends TestCase
     public function test_valid_webhook_activates_access_once_on_duplicate_notification(): void
     {
         $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $order = app(OrderService::class)->create($user->id, $template->slug);
 
         $payload = $this->signedPayload($order);
@@ -115,25 +114,30 @@ class PaymentWebhookTest extends TestCase
             ->assertJsonValidationErrors('server_key');
     }
 
-    public function test_voucher_is_applied_and_quota_is_incremented(): void
+    public function test_voucher_is_reserved_at_checkout_and_counted_when_payment_settles(): void
     {
         $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
         $voucher = Voucher::factory()->create(['code' => 'PROMO20', 'value' => 20000, 'used_count' => 0]);
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
 
         $order = app(OrderService::class)->create($user->id, $template->slug, 'PROMO20');
 
         $this->assertSame(129000, $order->total);
         $this->assertSame(20000, $order->discount);
+        $this->assertSame(0, $voucher->fresh()->used_count);
+        $this->assertDatabaseHas('voucher_redemptions', ['order_id' => $order->id, 'status' => 'reserved']);
+
+        $this->postJson('/webhooks/midtrans', $this->signedPayload($order))->assertOk();
         $this->assertSame(1, $voucher->fresh()->used_count);
+        $this->assertDatabaseHas('voucher_redemptions', ['order_id' => $order->id, 'status' => 'redeemed']);
     }
 
     public function test_manual_payment_proof_is_stored_on_private_disk_and_owner_only(): void
     {
         Storage::fake('local');
         $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
-        $owner = \App\Models\User::factory()->create();
-        $other = \App\Models\User::factory()->create();
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
         $order = app(OrderService::class)->create($owner->id, $template->slug, null, 'manual');
 
         $this->actingAs($other)

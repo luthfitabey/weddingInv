@@ -7,11 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
-    protected $fillable = ['order_id', 'template_id', 'name', 'unit_price', 'quantity'];
+    protected $fillable = ['order_id', 'template_id', 'name', 'unit_price', 'quantity', 'product_type', 'product_snapshot'];
 
     protected function casts(): array
     {
-        return ['unit_price' => 'integer', 'quantity' => 'integer'];
+        return ['unit_price' => 'integer', 'quantity' => 'integer', 'product_snapshot' => 'array'];
     }
 
     public function order(): BelongsTo

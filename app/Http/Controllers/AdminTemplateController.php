@@ -9,16 +9,25 @@ use App\Models\TemplateCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AdminTemplateController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $templates = Template::query()->with('category')->latest()->paginate(20);
+        $templates = Template::query()->with('category')
+            ->withCount(['orderItems as sales_count' => fn ($query) => $query->whereHas('order', fn ($order) => $order->where('status', 'paid'))])
+            ->latest()->paginate(20);
         $categories = TemplateCategory::query()->orderBy('sort_order')->get();
+        $editing = $request->query('edit') ? Template::query()->findOrFail($request->integer('edit')) : null;
 
-        return view('admin.templates.index', compact('templates', 'categories'));
+        return view('admin.templates.index', compact('templates', 'categories', 'editing'));
+    }
+
+    public function edit(Template $template): RedirectResponse
+    {
+        return redirect()->route('admin.templates.index', ['edit' => $template->id]);
     }
 
     public function store(TemplateRequest $request): RedirectResponse
@@ -56,7 +65,13 @@ class AdminTemplateController extends Controller
     {
         $copy = $template->replicate();
         $copy->name = $template->name.' - Salinan';
-        $copy->slug = $template->slug.'-salinan';
+        $baseSlug = $template->slug.'-salinan';
+        $slug = $baseSlug;
+        $suffix = 2;
+        while (Template::query()->where('slug', $slug)->exists()) {
+            $slug = $baseSlug.'-'.$suffix++;
+        }
+        $copy->slug = $slug;
         $copy->is_active = false;
         $copy->save();
 
@@ -72,6 +87,10 @@ class AdminTemplateController extends Controller
 
     public function destroy(Template $template): RedirectResponse
     {
+        if ($template->orderItems()->exists()) {
+            throw ValidationException::withMessages(['template' => 'Template yang tercatat pada transaksi tidak dapat dihapus. Nonaktifkan atau arsipkan template agar riwayat tetap utuh.']);
+        }
+
         $this->deletePrivatePath($template->thumbnail_path);
         $this->deletePrivatePath($template->preview_path);
         $template->delete();

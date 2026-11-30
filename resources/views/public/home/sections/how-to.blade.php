@@ -1,0 +1,3 @@
+<section class="public-section public-section-beige"><div class="container"><x-page-header eyebrow="Cara Membuat" title="Undangan siap dibagikan dalam tiga langkah" />
+    <div class="row g-3 mt-2"><div class="col-md-4"><article class="pricing-card"><h3>1. Pilih desain</h3><p>Temukan template untuk acara istimewa Anda.</p></article></div><div class="col-md-4"><article class="pricing-card"><h3>2. Lengkapi detail</h3><p>Isi informasi acara dan personalisasi undangan.</p></article></div><div class="col-md-4"><article class="pricing-card"><h3>3. Bagikan</h3><p>Terbitkan undangan dan bagikan tautannya.</p></article></div></div>
+</div></section>

@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Elea’s Invitation')</title>
-    <meta name="description" content="@yield('meta_description', 'Undangan digital elegan untuk momen istimewa Anda.')">
+    <title>@yield('title', $siteSettings['seo.default_title'] ?? $siteSettings['brand.name'] ?? 'Elora Invitation')</title>
+    <meta name="description" content="@yield('meta_description', $siteSettings['seo.default_description'] ?? 'Undangan digital elegan untuk momen istimewa Anda.')">
+    @if(!empty($siteSettings['brand.favicon_path']))<link rel="icon" href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($siteSettings['brand.favicon_path']) }}">@endif
     <link rel="canonical" href="@yield('canonical', url()->current())">
     <meta property="og:type" content="website">
     <meta property="og:title" content="@yield('title', 'Elora Invitation')">
@@ -25,7 +26,7 @@
         <nav class="navbar navbar-expand-lg public-navbar" aria-label="Navigasi utama">
             <div class="container">
                 <a class="navbar-brand brand-mark" href="{{ route('public.home') }}">
-                    <x-brand-logo />
+                    @if(!empty($siteSettings['brand.logo_path']))<img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($siteSettings['brand.logo_path']) }}" alt="{{ $siteSettings['brand.name'] ?? 'Elora Invitation' }}" height="40">@else<x-brand-logo />@endif
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavigation" aria-controls="publicNavigation" aria-expanded="false" aria-label="Buka navigasi">
                     <i class="bi bi-list"></i>
@@ -60,8 +61,9 @@
             <div class="container py-5">
                 <div class="row g-4">
                     <div class="col-lg-5">
-                        <a class="brand-mark footer-brand" href="{{ route('public.home') }}"><x-brand-logo /></a>
-                        <p class="mt-3 mb-0 text-white-50">Undangan digital elegan untuk momen yang paling berarti.</p>
+                        <a class="brand-mark footer-brand" href="{{ route('public.home') }}">@if(!empty($siteSettings['brand.logo_path']))<img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($siteSettings['brand.logo_path']) }}" alt="{{ $siteSettings['brand.name'] ?? 'Elora Invitation' }}" height="40">@else<x-brand-logo />@endif</a>
+                        <p class="mt-3 mb-0 text-white-50">{{ $siteSettings['brand.name'] ?? 'Elora Invitation' }} · Undangan digital elegan untuk momen yang paling berarti.</p>
+                        @if(!empty($siteSettings['brand.contact_email']))<a href="mailto:{{ $siteSettings['brand.contact_email'] }}">{{ $siteSettings['brand.contact_email'] }}</a>@endif
                     </div>
                     <div class="col-6 col-lg-3">
                         <h6>Platform</h6>
@@ -74,9 +76,12 @@
                         <a href="{{ route('public.contact') }}">Kontak</a>
                         <a href="{{ route('public.terms') }}">Syarat &amp; Ketentuan</a>
                         <a href="{{ route('public.privacy') }}">Kebijakan Privasi</a>
+                        @foreach(['facebook' => 'Facebook', 'instagram' => 'Instagram', 'tiktok' => 'TikTok'] as $key => $label)
+                            @if(!empty($siteSettings['brand.'.$key]))<a href="{{ $siteSettings['brand.'.$key] }}" target="_blank" rel="noopener">{{ $label }}</a>@endif
+                        @endforeach
                     </div>
                 </div>
-                <div class="footer-bottom mt-4 pt-3">&copy; {{ date('Y') }} Elea’s Invitation</div>
+                <div class="footer-bottom mt-4 pt-3">&copy; {{ date('Y') }} {{ $siteSettings['brand.name'] ?? 'Elora Invitation' }}</div>
             </div>
         </footer>
     @endif

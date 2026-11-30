@@ -1,0 +1,3 @@
+<section class="public-section"><div class="container"><x-page-header eyebrow="Mudah &amp; Personal" title="Semua kebutuhan undangan dalam satu tempat" />
+    <div class="row g-3 mt-2"><div class="col-md-4"><article class="pricing-card"><h3>Desain personal</h3><p>Pilih tampilan yang sesuai dengan cerita Anda.</p></article></div><div class="col-md-4"><article class="pricing-card"><h3>RSVP dan tamu</h3><p>Kelola tanggapan dan daftar tamu dalam satu dashboard.</p></article></div><div class="col-md-4"><article class="pricing-card"><h3>Mudah dibagikan</h3><p>Bagikan tautan undangan digital kepada keluarga dan teman.</p></article></div></div>
+</div></section>

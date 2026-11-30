@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Template;
 use App\Services\PublicCmsService;
 use Illuminate\View\View;
 
@@ -13,7 +14,7 @@ class PublicController extends Controller
     {
         $data = $this->cms->home();
 
-        return view('public.home', $data);
+        return view('public.home-managed', $data);
     }
 
     public function catalog(): View
@@ -31,7 +32,7 @@ class PublicController extends Controller
         $template = $this->cms->template($slug);
         abort_if($template === null, 404);
 
-        $similar = \App\Models\Template::query()
+        $similar = Template::query()
             ->with('category')
             ->where('is_active', true)
             ->where('id', '!=', $template->id)

@@ -11,9 +11,11 @@ class Payment extends Model
 {
     protected $fillable = [
         'order_id', 'method', 'status', 'gateway_payment_type',
-        'gateway_transaction_id', 'proof_path', 'rejection_reason', 'verified_at',
-        'verified_by',
+        'gateway_transaction_id', 'snap_token', 'snap_redirect_url',
+        'proof_path', 'rejection_reason', 'verified_at', 'verified_by',
     ];
+
+    protected $hidden = ['snap_token'];
 
     protected function casts(): array
     {

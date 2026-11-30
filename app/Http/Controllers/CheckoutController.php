@@ -8,6 +8,7 @@ use App\Http\Requests\CheckoutRequest;
 use App\Http\Requests\ManualPaymentRequest;
 use App\Models\Order;
 use App\Models\Template;
+use App\Services\MidtransSnapService;
 use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
@@ -23,7 +24,7 @@ class CheckoutController extends Controller
         return view('purchase.checkout', ['template' => $template]);
     }
 
-    public function store(CheckoutRequest $request, OrderService $service): RedirectResponse
+    public function store(CheckoutRequest $request, OrderService $service, MidtransSnapService $midtrans): RedirectResponse
     {
         $order = $service->create(
             $request->user()->id,
@@ -32,11 +33,31 @@ class CheckoutController extends Controller
             $request->validated('method')
         );
 
-        $route = $request->validated('method') === 'manual'
-            ? 'purchase.manual'
-            : 'purchase.instruction';
+        if ($request->validated('method') === 'manual') {
+            return redirect()->route('purchase.manual', $order)->with('success', 'Pesanan berhasil dibuat.');
+        }
 
-        return redirect()->route($route, $order)->with('success', 'Pesanan berhasil dibuat.');
+        try {
+            $payment = $midtrans->createTransaction($order);
+        } catch (ValidationException $exception) {
+            return redirect()->route('purchase.instruction', $order)->withErrors($exception->errors());
+        }
+
+        return redirect()->away($payment->snap_redirect_url);
+    }
+
+    public function retryMidtrans(Order $order, MidtransSnapService $midtrans): RedirectResponse
+    {
+        abort_unless(auth()->id() === $order->user_id, 403);
+        abort_unless($order->status === OrderStatus::Pending && $order->payment?->method !== 'manual', 404);
+
+        try {
+            $payment = $midtrans->createTransaction($order);
+        } catch (ValidationException $exception) {
+            return redirect()->route('purchase.instruction', $order)->withErrors($exception->errors());
+        }
+
+        return redirect()->away($payment->snap_redirect_url);
     }
 
     public function instruction(Order $order): View

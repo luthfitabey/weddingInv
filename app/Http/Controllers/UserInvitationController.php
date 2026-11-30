@@ -78,6 +78,37 @@ class UserInvitationController extends Controller
             $data = $request->validated();
             $invitation->contents()->updateOrCreate(['tab' => $tab], ['data' => $data]);
 
+            if (in_array($tab, ['lokasi', 'susunan-acara'], true) && array_key_exists('events', $data)) {
+                $invitation->events()->delete();
+                foreach ($data['events'] as $index => $event) {
+                    $invitation->events()->create($event + ['sort_order' => $index]);
+                }
+            }
+            if ($tab === 'cerita-perjalanan' && array_key_exists('stories', $data)) {
+                $invitation->stories()->delete();
+                foreach ($data['stories'] as $index => $story) {
+                    $invitation->stories()->create($story + ['sort_order' => $index]);
+                }
+            }
+            if ($tab === 'galeri-foto' && array_key_exists('gallery', $data)) {
+                $invitation->galleries()->delete();
+                foreach ($data['gallery'] as $index => $photo) {
+                    $invitation->galleries()->create($photo + ['sort_order' => $index]);
+                }
+            }
+            if ($tab === 'musik' && array_key_exists('music', $data)) {
+                $invitation->music()->delete();
+                foreach ($data['music'] as $music) {
+                    $invitation->music()->create($music);
+                }
+            }
+            if (in_array($tab, ['amplop-digital', 'daftar-rekening'], true) && array_key_exists('gift_accounts', $data)) {
+                $invitation->giftAccounts()->delete();
+                foreach ($data['gift_accounts'] as $giftAccount) {
+                    $invitation->giftAccounts()->create($giftAccount);
+                }
+            }
+
             foreach (['title', 'slug', 'event_type', 'guest_name'] as $field) {
                 if (array_key_exists($field, $data)) {
                     $invitation->{$field} = $data[$field];

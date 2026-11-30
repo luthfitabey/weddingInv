@@ -41,7 +41,7 @@ class PaymentWebhookService
                 throw ValidationException::withMessages(['order_id' => 'Order tidak ditemukan.']);
             }
 
-            if (! is_numeric($grossAmount) || (float) $grossAmount !== (float) $order->total) {
+            if (! $this->amountMatches($grossAmount, $order->total)) {
                 throw ValidationException::withMessages(['gross_amount' => 'Nominal pembayaran tidak cocok.']);
             }
 
@@ -49,13 +49,21 @@ class PaymentWebhookService
             if (! $payment || $payment->method === 'manual') {
                 throw ValidationException::withMessages(['order_id' => 'Order ini tidak menggunakan pembayaran Midtrans.']);
             }
-            $idempotencyKey = $gatewayOrderId.':'.$statusCode.':'.$grossAmount.':'.($payload['transaction_id'] ?? '');
+            $transactionStatus = (string) ($payload['transaction_status'] ?? '');
+            $fraudStatus = (string) ($payload['fraud_status'] ?? '');
+            $idempotencyKey = 'midtrans:'.hash('sha256', implode('|', [
+                $gatewayOrderId,
+                $statusCode,
+                $grossAmount,
+                (string) ($payload['transaction_id'] ?? ''),
+                $transactionStatus,
+                $fraudStatus,
+            ]));
 
             if (PaymentLog::query()->where('idempotency_key', $idempotencyKey)->exists()) {
                 return;
             }
 
-            $transactionStatus = (string) ($payload['transaction_status'] ?? '');
             $isFailureStatus = in_array($transactionStatus, ['deny', 'cancel', 'failure', 'expire'], true);
             if ($isFailureStatus && $order->status === OrderStatus::Paid) {
                 return;
@@ -72,7 +80,9 @@ class PaymentWebhookService
                 'payload' => $safePayload,
             ]);
 
-            if (in_array($transactionStatus, ['capture', 'settlement'], true)) {
+            $isSuccessfulStatus = $transactionStatus === 'settlement'
+                || ($transactionStatus === 'capture' && $fraudStatus === 'accept');
+            if ($isSuccessfulStatus) {
                 if ($order->status === OrderStatus::Paid) {
                     return;
                 }
@@ -129,6 +139,19 @@ class PaymentWebhookService
                 $this->releaseVoucher($order->id);
             }
         });
+    }
+
+    private function amountMatches(string $receivedAmount, int $expectedAmount): bool
+    {
+        if (! preg_match('/^\d+(?:\.\d{1,2})?$/D', $receivedAmount)) {
+            return false;
+        }
+
+        [$whole, $fraction] = array_pad(explode('.', $receivedAmount, 2), 2, '');
+        $receivedMinorUnits = ltrim($whole.str_pad($fraction, 2, '0'), '0') ?: '0';
+        $expectedMinorUnits = (string) ($expectedAmount * 100);
+
+        return $receivedMinorUnits === $expectedMinorUnits;
     }
 
     private function redeemVoucher(int $orderId): void

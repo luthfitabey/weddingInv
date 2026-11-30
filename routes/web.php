@@ -91,6 +91,7 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('purchase.store');
     Route::get('/payments', [CheckoutController::class, 'payments'])->name('purchase.payments');
     Route::get('/orders/{order}/instruction', [CheckoutController::class, 'instruction'])->name('purchase.instruction');
+    Route::post('/orders/{order}/midtrans', [CheckoutController::class, 'retryMidtrans'])->name('purchase.midtrans.retry');
     Route::get('/orders/{order}/manual', [CheckoutController::class, 'manual'])->name('purchase.manual');
     Route::post('/orders/{order}/manual', [CheckoutController::class, 'uploadManual'])->name('purchase.manual.upload');
     Route::get('/orders/{order}/status', [CheckoutController::class, 'status'])->name('purchase.status');

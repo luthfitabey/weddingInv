@@ -81,6 +81,37 @@
 - Blade: `php artisan view:cache` berhasil.
 - Composer: `composer validate --no-check-publish` — manifest valid.
 
+## Batch 05 — Integration, QA & Deployment
+
+**Status: audit selesai; belum siap production.** Alur aplikasi utama telah ditinjau dan diuji dengan test suite, tetapi kesiapan produksi masih menunggu verifikasi layanan eksternal dan kontrol operasional yang dicatat pada `docs/RELEASE_AUDIT.md`.
+
+### Integrasi dan audit
+
+- Memperbaiki penempatan konfigurasi Midtrans agar nilai `services.midtrans.*` membaca environment dengan benar.
+- Checkout kini membuat transaksi Snap dari backend, menyimpan token/redirect secara privat, memvalidasi host redirect, dan menyediakan retry untuk transaksi pending. Webhook tetap menjadi sumber status transaksi; nominal, signature, idempotensi, dan `fraud_status=accept` untuk capture diperiksa sebelum status paid.
+- Editor menyimpan data utama serta lokasi acara ke database. Data lokasi tampil kembali pada undangan publik. Tab editor lain secara eksplisit ditandai masih mockup dan tidak menampilkan aksi simpan palsu.
+- Menambahkan feature flow test dari registrasi dan verifikasi sampai checkout/webhook, pembuatan undangan, edit data utama/lokasi, tautan tamu personal, RSVP, ucapan, dan rekap.
+- Menambahkan command bootstrap super-admin production `php artisan app:create-super-admin`; password dimasukkan melalui prompt tersembunyi, bukan argumen command.
+- Memperbarui README serta panduan lokal Windows/XAMPP, skema database, role/permission, pembayaran, deployment, backup/recovery, dan laporan audit.
+
+### Validasi Batch 05
+
+- `php artisan test` — **76 test lulus, 551 assertion**; mencakup alur bisnis terintegrasi dan regresi authentication, guest, admin, payment, accounting, serta super-admin. Test memakai SQLite in-memory dari `phpunit.xml`, bukan database MySQL dari `.env`.
+- `php artisan view:cache` — berhasil.
+- Pint pada file PHP Batch 05 — berhasil.
+- `composer validate --no-check-publish` — manifest valid. Composer menampilkan deprecation notice internal untuk `$http_response_header`, bukan kegagalan validasi.
+- `npm run build` — berhasil; Vite menampilkan peringatan opsional bahwa `fontaine` tidak terpasang, tetapi aset berhasil dibangun.
+- `git diff --check` — berhasil.
+
+### Release blockers dan batasan bukti
+
+- **Jangan deploy sebagai production dulu.** Midtrans baru diuji melalui HTTP fake, bukan transaksi merchant sandbox/live dengan callback HTTPS; SMTP/queue belum diverifikasi melalui provider.
+- Editor 15-tab masih parsial: hanya data utama dan lokasi acara yang berfungsi penuh pada UI; foto upload, data pasangan, cerita, galeri, musik, gift accounts, RSVP/wishes settings, tampilan, dan SEO belum seluruhnya memiliki form terhubung.
+- Rekonsiliasi statement bank/Midtrans eksternal, backup otomatis beserta restore drill, dan load/performance profiling staging belum tersedia.
+- Pengujian penuh berjalan di SQLite. MySQL lokal tidak menerima koneksi saat dicoba, sehingga migrasi/concurrency di engine target (termasuk race condition withdrawal) perlu divalidasi pada staging MySQL.
+- Tidak ada browser-based E2E atau penetration test eksternal; feature tests dan source review bukan pengganti keduanya.
+- Route inventory Batch 05: 160 route pada production dan 212 pada local, dengan route mockup hanya tersedia di local. Migration baru: `2026_11_30_120000_add_midtrans_snap_fields_to_payments_table.php` (menjadi total 12 migration pada audit ini).
+
 ## Batch 04 — Accounting & Super Admin
 
 **Status: selesai.** Modul keuangan memakai jurnal berpasangan yang seimbang dan transaksi pembayaran tervalidasi. Akses role, approval, dan aktivitas super-admin dilindungi permission serta dicatat untuk audit.

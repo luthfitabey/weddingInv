@@ -9,12 +9,23 @@ use App\Models\Voucher;
 use App\Services\OrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PaymentWebhookTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_midtrans_configuration_is_exposed_at_expected_service_key(): void
+    {
+        $midtrans = config('services.midtrans');
+
+        $this->assertIsArray($midtrans);
+        $this->assertArrayHasKey('server_key', $midtrans);
+        $this->assertArrayHasKey('client_key', $midtrans);
+        $this->assertArrayHasKey('is_production', $midtrans);
+    }
 
     private function signedPayload(Order $order, array $overrides = []): array
     {
@@ -39,7 +50,9 @@ class PaymentWebhookTest extends TestCase
         $user = User::factory()->create();
         $order = app(OrderService::class)->create($user->id, $template->slug);
 
-        $payload = $this->signedPayload($order);
+        $payload = $this->signedPayload($order, [
+            'gross_amount' => number_format($order->total, 2, '.', ''),
+        ]);
         $this->postJson('/webhooks/midtrans', $payload)->assertOk();
         $this->postJson('/webhooks/midtrans', $payload)->assertOk();
 
@@ -73,6 +86,105 @@ class PaymentWebhookTest extends TestCase
         $this->postJson('/webhooks/midtrans', $payload)
             ->assertStatus(422)
             ->assertJsonValidationErrors('gross_amount');
+    }
+
+    public function test_webhook_rejects_amounts_with_more_than_two_decimal_places(): void
+    {
+        $order = Order::factory()->create(['total' => 149000]);
+        $order->payments()->create(['method' => 'qris', 'status' => 'pending']);
+        $payload = $this->signedPayload($order, ['gross_amount' => '149000.001']);
+
+        $this->postJson('/webhooks/midtrans', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('gross_amount');
+    }
+
+    public function test_capture_requires_accepted_fraud_status_and_later_accept_notification_is_processed(): void
+    {
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $user = User::factory()->create();
+        $order = app(OrderService::class)->create($user->id, $template->slug);
+        $challenge = $this->signedPayload($order, [
+            'transaction_status' => 'capture',
+            'fraud_status' => 'challenge',
+        ]);
+
+        $this->postJson('/webhooks/midtrans', $challenge)->assertOk();
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'pending']);
+        $this->assertDatabaseMissing('user_template_access', ['user_id' => $user->id, 'template_id' => $template->id]);
+
+        $accepted = $this->signedPayload($order, [
+            'transaction_status' => 'capture',
+            'fraud_status' => 'accept',
+        ]);
+        $this->postJson('/webhooks/midtrans', $accepted)->assertOk();
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'paid']);
+        $this->assertDatabaseHas('user_template_access', ['user_id' => $user->id, 'template_id' => $template->id]);
+        $this->assertDatabaseCount('payment_logs', 2);
+    }
+
+    public function test_checkout_creates_and_reuses_secure_snap_redirect(): void
+    {
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-test-token',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-test-token',
+            ], 201),
+        ]);
+        config([
+            'services.midtrans.server_key' => 'test-server-key',
+            'services.midtrans.is_production' => false,
+        ]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $user = User::factory()->create(['email_verified_at' => now(), 'whatsapp' => '+628123456789']);
+
+        $response = $this->actingAs($user)->post(route('purchase.store'), [
+            'template_slug' => $template->slug,
+            'method' => 'va',
+        ]);
+
+        $order = Order::query()->firstOrFail();
+        $payment = $order->payment()->firstOrFail();
+        $response->assertRedirect('https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-test-token');
+        $this->assertSame('snap-test-token', $payment->snap_token);
+        $this->assertSame('https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-test-token', $payment->snap_redirect_url);
+        $this->assertArrayNotHasKey('snap_token', $payment->toArray());
+
+        Http::assertSent(function ($request) use ($order): bool {
+            return $request->url() === 'https://app.sandbox.midtrans.com/snap/v1/transactions'
+                && $request->hasHeader('Authorization', 'Basic '.base64_encode('test-server-key:'))
+                && $request['transaction_details']['order_id'] === $order->gateway_order_id
+                && $request['transaction_details']['gross_amount'] === $order->total
+                && $request['enabled_payments'] === ['bank_transfer'];
+        });
+
+        $this->post(route('purchase.midtrans.retry', $order))
+            ->assertRedirect('https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-test-token');
+        Http::assertSentCount(1);
+    }
+
+    public function test_checkout_rejects_snap_redirect_urls_outside_midtrans(): void
+    {
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-test-token',
+                'redirect_url' => 'https://attacker.example/pay',
+            ], 201),
+        ]);
+        config([
+            'services.midtrans.server_key' => 'test-server-key',
+            'services.midtrans.is_production' => false,
+        ]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user)->post(route('purchase.store'), [
+            'template_slug' => $template->slug,
+            'method' => 'qris',
+        ])->assertRedirect(route('purchase.instruction', Order::query()->firstOrFail()));
+
+        $this->assertNull(Order::query()->firstOrFail()->payment()->firstOrFail()->snap_redirect_url);
     }
 
     public function test_failed_and_expired_webhooks_update_status(): void

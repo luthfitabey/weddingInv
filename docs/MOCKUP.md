@@ -58,6 +58,21 @@ Route utama:
 
 Bukti pembayaran manual disimpan pada disk `local` pada path `payment-proofs/{order_id}` dan tidak boleh dilayani sebagai aset publik.
 
+## Konfigurasi Database
+
+Lingkungan pengembangan memakai MySQL:
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=weddinginv
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+MySQL XAMPP harus aktif sebelum menjalankan migrasi atau server Laravel.
+
 ## Implementasi Produksi — Batch 4
 
 Batch 4 menambahkan model undangan dan konten, editor per tab, publish/unpublish, Policy kepemilikan, cache publik per slug, dan render publik `/invitation/{slug}?to=Nama+Tamu`.

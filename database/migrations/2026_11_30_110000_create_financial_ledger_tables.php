@@ -43,7 +43,7 @@ return new class extends Migration
             $table->unsignedBigInteger('debit')->default(0);
             $table->unsignedBigInteger('credit')->default(0);
             $table->timestamps();
-            $table->index(['financial_account_id', 'financial_journal_id']);
+            $table->index(['financial_account_id', 'financial_journal_id'], 'fjl_account_journal_idx');
         });
 
         Schema::create('financial_expenses', function (Blueprint $table) {

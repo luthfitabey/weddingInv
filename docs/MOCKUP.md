@@ -13,6 +13,7 @@ Dokumen ini diperbarui pada akhir setiap batch.
 
 ## Peta halaman
 
+- `/` - landing sementara lokal untuk mengakses indeks seluruh mockup; dapat dihapus setelah persetujuan.
 - `/mockup` - indeks seluruh area mockup.
 - `/mockup/...` - halaman yang diimplementasikan bertahap per batch.
 - `/mockup/invitation/{slug}` - template undangan dari lima slug terdaftar.

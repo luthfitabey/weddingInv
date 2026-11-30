@@ -6,13 +6,13 @@
 <section class="mockup-index-hero">
     <div class="container">
         <x-page-header
-            eyebrow="Review Prototype"
+            eyebrow="Landing Sementara"
             title="Indeks Semua Halaman Mockup"
-            subtitle="Kumpulan rute frontend untuk meninjau seluruh platform Elora Invitation."
+            subtitle="Gunakan halaman ini sementara untuk meninjau seluruh mockup Elora Invitation. Link ini dapat dihapus setelah persetujuan."
         />
         <div class="mockup-progress" aria-label="Progres mockup">
-            <div class="progress-bar" style="width: 12%" role="progressbar" aria-valuenow="12" aria-valuemin="0" aria-valuemax="100"></div>
-            <span>Batch 1 aktif</span>
+            <div class="progress-bar" style="width: 100%" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+            <span>6 batch selesai</span>
         </div>
     </div>
 </section>

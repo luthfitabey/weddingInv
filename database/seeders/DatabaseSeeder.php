@@ -203,5 +203,6 @@ class DatabaseSeeder extends Seeder
         PublicCmsService::forgetCache();
 
         $this->call(DemoDataSeeder::class);
+        $this->call(InvitationGuestDemoSeeder::class);
     }
 }

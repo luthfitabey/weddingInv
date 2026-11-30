@@ -11,6 +11,25 @@ Dokumen ini diperbarui pada akhir setiap batch.
 - Batch 5: dashboard AdminLTE, user, template, kategori, paket, voucher, transaksi, CMS, pengaturan, dan log.
 - Batch 6: dashboard Accounting terpisah, pendapatan, pengeluaran, rekonsiliasi, penarikan, ledger, laporan, role, kelola admin, antrian penarikan, audit, dan keamanan.
 
+## Implementasi Produksi — Batch 1
+
+Batch 1 menambahkan skema database publik/CMS, model, factory/seeder, service cache, request kontak, route nyata, dan view produksi yang memakai data database.
+
+Halaman produksi utama:
+
+- `/`, `/templates`, `/templates/{slug}`
+- `/pricing`, `/portfolio`, `/faq`, `/contact`
+- `/terms`, `/privacy`
+- `/sitemap.xml`, `/robots.txt`
+
+Perintah setup:
+
+```sh
+php artisan migrate --force
+php artisan db:seed --force
+php artisan test
+```
+
 ## Peta halaman
 
 - `/` - landing sementara lokal untuk mengakses indeks seluruh mockup; dapat dihapus setelah persetujuan.

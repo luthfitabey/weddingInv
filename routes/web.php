@@ -1,12 +1,53 @@
 <?php
 
 use App\Http\Controllers\MockupController;
+use App\Http\Controllers\ContactController;
+use App\Http\Controllers\PublicController;
+use App\Models\Template;
 use Illuminate\Support\Facades\Route;
 
 if (app()->environment('local')) {
     Route::get('/', [MockupController::class, 'index'])->name('landing.mockups');
 } else {
-    Route::get('/', function () {
-        return view('welcome');
-    });
+    Route::get('/', [PublicController::class, 'home'])->name('public.home');
 }
+
+Route::get('/home', [PublicController::class, 'home'])->name('public.home');
+Route::get('/templates', [PublicController::class, 'catalog'])->name('public.templates');
+Route::get('/templates/{slug}', [PublicController::class, 'template'])->name('public.template');
+Route::get('/pricing', [PublicController::class, 'pricing'])->name('public.pricing');
+Route::get('/portfolio', [PublicController::class, 'portfolio'])->name('public.portfolio');
+Route::get('/faq', [PublicController::class, 'faq'])->name('public.faq');
+Route::get('/how-to', fn () => view('mockup.public.how-to'))->name('public.how-to');
+Route::get('/contact', [ContactController::class, 'create'])->name('public.contact');
+Route::post('/contact', [ContactController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('public.contact.store');
+Route::get('/terms', fn () => app(PublicController::class)->page('terms'))->name('public.terms');
+Route::get('/privacy', fn () => app(PublicController::class)->page('privacy'))->name('public.privacy');
+
+Route::get('/robots.txt', fn () => response("# Elora Invitation\nUser-agent: *\nAllow: /\nSitemap: ".url('/sitemap.xml')."\n", 200, ['Content-Type' => 'text/plain']));
+Route::get('/sitemap.xml', function () {
+    $urls = [
+        url('/'),
+        url('/templates'),
+        url('/pricing'),
+        url('/portfolio'),
+        url('/faq'),
+        url('/contact'),
+        url('/terms'),
+        url('/privacy'),
+    ];
+
+    foreach (Template::query()->where('is_active', true)->pluck('slug') as $slug) {
+        $urls[] = url('/templates/'.$slug);
+    }
+
+    $xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+    foreach ($urls as $url) {
+        $xml .= '<url><loc>'.e($url).'</loc><changefreq>weekly</changefreq></url>';
+    }
+    $xml .= '</urlset>';
+
+    return response($xml, 200, ['Content-Type' => 'application/xml']);
+});

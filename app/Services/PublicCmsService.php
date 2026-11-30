@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Banner;
+use App\Models\Faq;
+use App\Models\Package;
+use App\Models\Page;
+use App\Models\Portfolio;
+use App\Models\Setting;
+use App\Models\Template;
+use App\Models\TemplateCategory;
+use App\Models\Testimonial;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Cache;
+
+class PublicCmsService
+{
+    public const CACHE_KEY = 'public.cms.home';
+
+    public function home(): array
+    {
+        return Cache::remember(self::CACHE_KEY, now()->addHour(), function () {
+            $setting = Setting::query()->where('key', 'homepage.sections')->first();
+            $sections = $setting ? json_decode((string) $setting->value, true) : [
+                'hero', 'stats', 'features', 'templates', 'how-to', 'pricing',
+                'portfolio', 'testimonials', 'faq',
+            ];
+
+            return [
+                'banners' => Banner::query()->where('is_active', true)->orderBy('sort_order')->get(),
+                'templates' => Template::query()->with('category')->where('is_active', true)
+                    ->orderByDesc('is_featured')->orderBy('sort_order')->limit(8)->get(),
+                'packages' => Package::query()->with('features')->where('is_active', true)
+                    ->orderBy('sort_order')->get(),
+                'portfolios' => Portfolio::query()->where('is_active', true)->orderBy('sort_order')->limit(8)->get(),
+                'testimonials' => Testimonial::query()->where('is_active', true)->orderBy('sort_order')->limit(6)->get(),
+                'faqs' => Faq::query()->where('is_active', true)->orderBy('sort_order')->limit(6)->get(),
+                'sections' => is_array($sections) ? $sections : [],
+            ];
+        });
+    }
+
+    public function catalog(array $filters = []): LengthAwarePaginator
+    {
+        $query = Template::query()->with('category')->where('is_active', true);
+
+        if (! empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+            $query->where(function ($builder) use ($search) {
+                $builder->where('name', 'like', "%{$search}%")
+                    ->orWhere('short_description', 'like', "%{$search}%");
+            });
+        }
+
+        if (! empty($filters['category'])) {
+            $query->whereHas('category', fn ($builder) => $builder->where('slug', $filters['category']));
+        }
+
+        if (($filters['price'] ?? '') === 'gratis') {
+            $query->where('price', 0);
+        } elseif (($filters['price'] ?? '') === 'premium') {
+            $query->where('is_premium', true);
+        }
+
+        if (! empty($filters['event_type'])) {
+            $query->where('event_type', $filters['event_type']);
+        }
+
+        $sort = $filters['sort'] ?? 'terbaru';
+        match ($sort) {
+            'terpopuler' => $query->orderByDesc('is_featured')->orderByDesc('sort_order'),
+            'harga-rendah' => $query->orderBy('price'),
+            'harga-tinggi' => $query->orderByDesc('price'),
+            default => $query->latest(),
+        };
+
+        return $query->paginate(12)->withQueryString();
+    }
+
+    public function categories()
+    {
+        return TemplateCategory::query()->where('is_active', true)->orderBy('sort_order')->get();
+    }
+
+    public function template(string $slug): ?Template
+    {
+        return Template::query()->with('category')->where('slug', $slug)->where('is_active', true)->first();
+    }
+
+    public function page(string $slug): ?Page
+    {
+        return Page::query()->where('slug', $slug)->where('is_published', true)->first();
+    }
+
+    public function packages()
+    {
+        return Package::query()->with('features')->where('is_active', true)->orderBy('sort_order')->get();
+    }
+
+    public function portfolios()
+    {
+        return Portfolio::query()->where('is_active', true)->orderBy('sort_order')->paginate(12);
+    }
+
+    public function faqs()
+    {
+        return Faq::query()->where('is_active', true)->orderBy('sort_order')->get();
+    }
+
+    public static function forgetCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+}

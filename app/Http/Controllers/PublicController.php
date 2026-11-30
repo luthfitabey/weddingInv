@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\PublicCmsService;
+use Illuminate\View\View;
+
+class PublicController extends Controller
+{
+    public function __construct(private readonly PublicCmsService $cms) {}
+
+    public function home(): View
+    {
+        $data = $this->cms->home();
+
+        return view('public.home', $data);
+    }
+
+    public function catalog(): View
+    {
+        $templates = $this->cms->catalog(request()->only(['search', 'category', 'price', 'event_type', 'sort']));
+
+        return view('public.catalog', [
+            'templates' => $templates,
+            'categories' => $this->cms->categories(),
+        ]);
+    }
+
+    public function template(string $slug): View
+    {
+        $template = $this->cms->template($slug);
+        abort_if($template === null, 404);
+
+        $similar = \App\Models\Template::query()
+            ->with('category')
+            ->where('is_active', true)
+            ->where('id', '!=', $template->id)
+            ->when($template->category_id, fn ($query) => $query->where('category_id', $template->category_id))
+            ->limit(4)
+            ->get();
+
+        return view('public.template-detail', [
+            'template' => $template,
+            'similar' => $similar,
+            'packages' => $this->cms->packages(),
+        ]);
+    }
+
+    public function pricing(): View
+    {
+        return view('public.pricing', ['packages' => $this->cms->packages(), 'faqs' => $this->cms->faqs()]);
+    }
+
+    public function portfolio(): View
+    {
+        return view('public.portfolio', ['portfolios' => $this->cms->portfolios()]);
+    }
+
+    public function faq(): View
+    {
+        return view('public.faq', ['faqs' => $this->cms->faqs()]);
+    }
+
+    public function page(string $slug): View
+    {
+        $page = $this->cms->page($slug);
+        abort_if($page === null, 404);
+
+        return view('public.page', ['page' => $page]);
+    }
+}

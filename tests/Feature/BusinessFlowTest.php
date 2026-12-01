@@ -105,13 +105,14 @@ class BusinessFlowTest extends TestCase
         $this->get(route('invitation.editor', $invitation))
             ->assertOk()
             ->assertSee('Nadya & Bima')
-            ->assertSee('Tab ini masih berupa mockup');
+            ->assertSee('Judul pembuka')
+            ->assertSee('RSVP');
         $this->get(route('dashboard.user'))->assertOk()->assertSee('Nadya & Bima');
         $this->get(route('purchase.invoice', $order))
             ->assertOk()
             ->assertSee($user->email)
             ->assertSee($template->name);
-        $this->putJson(route('invitation.tab.save', [$invitation, 'lokasi']), [
+        $this->putJson(route('invitation.tab.save', [$invitation, 'susunan-acara']), [
             'events' => [[
                 'type' => 'Akad',
                 'name' => 'Akad Nadya dan Bima',
@@ -120,6 +121,11 @@ class BusinessFlowTest extends TestCase
                 'address' => 'Jalan Melati No. 10',
                 'maps_url' => 'https://maps.example.test/gedung-mutiara',
             ]],
+        ])->assertOk()->assertJson(['saved' => true]);
+        $this->putJson(route('invitation.tab.save', [$invitation, 'lokasi']), [
+            'location_name' => 'Gedung Mutiara',
+            'address' => 'Jalan Melati No. 10',
+            'maps_url' => 'https://maps.example.test/gedung-mutiara',
         ])->assertOk()->assertJson(['saved' => true]);
         $this->post(route('invitation.publish', $invitation))->assertRedirect();
         $invitation->refresh();

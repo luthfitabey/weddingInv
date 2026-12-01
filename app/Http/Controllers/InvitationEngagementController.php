@@ -132,7 +132,13 @@ class InvitationEngagementController extends Controller
             'rsvp_submitted_at' => now(),
         ])->save();
 
-        return back()->with('success', 'Konfirmasi kehadiran berhasil dikirim.');
+        $customMessage = match ($attributes['rsvp_status']) {
+            'attending' => $invitation->contents()->where('tab', 'rsvp')->first()?->data['attending_message'] ?? null,
+            'not_attending' => $invitation->contents()->where('tab', 'rsvp')->first()?->data['not_attending_message'] ?? null,
+            default => null,
+        };
+
+        return back()->with('rsvp_success', $customMessage ?: 'Konfirmasi kehadiran berhasil dikirim.');
     }
 
     public function submitWish(Request $request, string $slug): RedirectResponse
@@ -155,7 +161,7 @@ class InvitationEngagementController extends Controller
             'status' => 'pending',
         ]);
 
-        return back()->with('success', 'Ucapan terkirim dan menunggu moderasi.');
+        return back()->with('wish_success', 'Ucapan terkirim dan menunggu moderasi.');
     }
 
     private function publishedInvitation(string $slug): Invitation

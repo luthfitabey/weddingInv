@@ -113,8 +113,8 @@ class InvitationGuestManagementTest extends TestCase
         $this->actingAs($owner)
             ->putJson(route('invitation.tab.save', [$invitation, 'galeri-foto']), [
                 'gallery' => [
-                    ['path' => 'gallery/one.jpg'],
-                    ['path' => 'gallery/two.jpg'],
+                    ['path' => 'invitations/'.$invitation->id.'/media/one.jpg'],
+                    ['path' => 'invitations/'.$invitation->id.'/media/two.jpg'],
                 ],
             ])
             ->assertJsonValidationErrors('gallery');
@@ -203,6 +203,10 @@ class InvitationGuestManagementTest extends TestCase
             'name' => 'Bima Wijaya',
             'whatsapp' => '+62 812 9999 4444',
         ]));
+        $invitation->contents()->create([
+            'tab' => 'rsvp',
+            'data' => ['attending_message' => 'Kami menantikan kehadiran Anda.'],
+        ]);
         $referer = route('invitation.public', ['slug' => $invitation->slug, 'guest' => $guest->token]);
 
         $this->from($referer)->post(route('invitation.rsvp', $invitation->slug), [
@@ -212,7 +216,7 @@ class InvitationGuestManagementTest extends TestCase
             'rsvp_status' => 'attending',
             'attendee_count' => 2,
             'rsvp_message' => 'Sampai jumpa.',
-        ])->assertRedirect($referer)->assertSessionHas('success');
+        ])->assertRedirect($referer)->assertSessionHas('rsvp_success', 'Kami menantikan kehadiran Anda.');
 
         $this->assertDatabaseHas('invitation_guests', [
             'id' => $guest->id,
@@ -251,7 +255,7 @@ class InvitationGuestManagementTest extends TestCase
             'guest_token' => $guest->token,
             'sender_name' => 'Ayu',
             'message' => '<script>alert(1)</script> Selamat!',
-        ])->assertRedirect($referer)->assertSessionHas('success');
+        ])->assertRedirect($referer)->assertSessionHas('wish_success');
 
         $wish = $invitation->wishes()->firstOrFail();
         $this->assertSame('pending', $wish->status);

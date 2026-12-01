@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\InvitationStatus;
 use App\Http\Requests\InvitationTabRequest;
 use App\Models\Invitation;
+use App\Models\InvitationMusic;
 use App\Models\Template;
 use App\Models\User;
 use App\Models\UserPackageSubscription;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -94,63 +96,154 @@ class UserInvitationController extends Controller
                 'template', 'contents', 'events', 'stories',
                 'galleries', 'music', 'giftAccounts',
             ]),
+            'editorData' => $invitation->contents->keyBy('tab')->map(fn ($content) => $content->data)->all(),
+            'musicLibrary' => $this->musicLibrary($invitation),
         ]);
+    }
+
+    private function musicLibrary(Invitation $invitation): array
+    {
+        $invitationIds = Invitation::query()
+            ->where('user_id', $invitation->user_id)
+            ->pluck('id');
+        $tracks = [];
+
+        foreach (InvitationMusic::query()->whereIn('invitation_id', $invitationIds)->get() as $music) {
+            if ($music->path && Storage::disk('public')->exists($music->path)) {
+                $tracks[$music->path] = [
+                    'path' => $music->path,
+                    'title' => $music->title ?: pathinfo($music->path, PATHINFO_FILENAME),
+                ];
+            }
+        }
+
+        foreach ($invitationIds as $invitationId) {
+            foreach (Storage::disk('public')->files('invitations/'.$invitationId.'/media') as $path) {
+                if (! in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['mp3', 'mpga', 'ogg', 'oga', 'wav', 'wave'], true)) {
+                    continue;
+                }
+
+                $tracks[$path] ??= [
+                    'path' => $path,
+                    'title' => pathinfo($path, PATHINFO_FILENAME),
+                ];
+            }
+        }
+
+        return array_values($tracks);
+    }
+
+    public function uploadMedia(Request $request, Invitation $invitation): JsonResponse
+    {
+        Gate::authorize('update', $invitation);
+        $fileRules = ['required', 'file'];
+        if ($request->input('kind') === 'audio') {
+            $fileRules[] = 'mimetypes:audio/mpeg,audio/ogg,audio/wav,audio/x-wav';
+            $fileRules[] = 'max:15360';
+        } else {
+            $fileRules[] = 'image';
+            $fileRules[] = 'mimes:jpg,jpeg,png,webp';
+            $fileRules[] = 'max:5120';
+        }
+        $attributes = $request->validate([
+            'kind' => ['required', 'string', 'in:image,audio'],
+            'file' => $fileRules,
+        ]);
+        $path = $attributes['file']->store('invitations/'.$invitation->id.'/media', 'public');
+
+        return response()->json([
+            'path' => $path,
+            'url' => Storage::disk('public')->url($path),
+        ], 201);
     }
 
     public function saveTab(InvitationTabRequest $request, Invitation $invitation, string $tab, AccessService $access): JsonResponse
     {
         Gate::authorize('update', $invitation);
+        $previousSlug = $invitation->slug;
+        $data = $request->validated();
 
-        DB::transaction(function () use ($request, $invitation, $tab, $access) {
-            $data = $request->validated();
-            if ($tab === 'galeri-foto' && array_key_exists('gallery', $data)) {
-                User::query()->whereKey($invitation->user_id)->lockForUpdate()->firstOrFail();
-                $access->assertGalleryQuota($invitation, count($data['gallery']));
-            }
-            $invitation->contents()->updateOrCreate(['tab' => $tab], ['data' => $data]);
+        DB::transaction(function () use ($invitation, $tab, $access, $data): void {
+            if ($tab === 'data-utama') {
+                $invitation->fill(array_intersect_key($data, array_flip([
+                    'title', 'slug', 'event_type', 'guest_name',
+                ])))->save();
+                $this->saveContent($invitation, $tab, $data);
+            } elseif (in_array($tab, [
+                'profil-pasangan-pengundang', 'foto-utama', 'detail-acara', 'lokasi',
+                'cerita-perjalanan', 'galeri-foto', 'musik', 'susunan-acara',
+                'ucapan', 'amplop-digital', 'daftar-rekening', 'pengaturan-tampilan',
+                'seo-url', 'quote', 'streaming',
+            ], true)) {
+                if ($tab === 'seo-url' && array_key_exists('slug', $data)) {
+                    $invitation->forceFill(['slug' => $data['slug']])->save();
+                }
 
-            if (in_array($tab, ['lokasi', 'susunan-acara'], true) && array_key_exists('events', $data)) {
-                $invitation->events()->delete();
-                foreach ($data['events'] as $index => $event) {
-                    $invitation->events()->create($event + ['sort_order' => $index]);
+                if ($tab === 'cerita-perjalanan') {
+                    $invitation->stories()->delete();
+                    foreach ($data['stories'] ?? [] as $index => $story) {
+                        $invitation->stories()->create($story + ['sort_order' => $index]);
+                    }
                 }
-            }
-            if ($tab === 'cerita-perjalanan' && array_key_exists('stories', $data)) {
-                $invitation->stories()->delete();
-                foreach ($data['stories'] as $index => $story) {
-                    $invitation->stories()->create($story + ['sort_order' => $index]);
+                if ($tab === 'galeri-foto') {
+                    User::query()->whereKey($invitation->user_id)->lockForUpdate()->firstOrFail();
+                    $gallery = $data['gallery'] ?? [];
+                    $access->assertGalleryQuota($invitation, count($gallery));
+                    $invitation->galleries()->delete();
+                    foreach ($gallery as $index => $photo) {
+                        $invitation->galleries()->create($photo + ['sort_order' => $index]);
+                    }
                 }
-            }
-            if ($tab === 'galeri-foto' && array_key_exists('gallery', $data)) {
-                $invitation->galleries()->delete();
-                foreach ($data['gallery'] as $index => $photo) {
-                    $invitation->galleries()->create($photo + ['sort_order' => $index]);
+                if ($tab === 'musik' && array_key_exists('music', $data)) {
+                    $invitation->music()->delete();
+                    if ($data['music']['source_type'] !== 'youtube') {
+                        $invitation->music()->create(array_intersect_key($data['music'], array_flip([
+                            'title', 'path', 'autoplay',
+                        ])));
+                    }
                 }
-            }
-            if ($tab === 'musik' && array_key_exists('music', $data)) {
-                $invitation->music()->delete();
-                foreach ($data['music'] as $music) {
-                    $invitation->music()->create($music);
+                if ($tab === 'susunan-acara') {
+                    $invitation->events()->delete();
+                    foreach ($data['events'] ?? [] as $index => $event) {
+                        $invitation->events()->create($event + ['sort_order' => $index]);
+                    }
                 }
-            }
-            if (in_array($tab, ['amplop-digital', 'daftar-rekening'], true) && array_key_exists('gift_accounts', $data)) {
-                $invitation->giftAccounts()->delete();
-                foreach ($data['gift_accounts'] as $giftAccount) {
-                    $invitation->giftAccounts()->create($giftAccount);
+                if ($tab === 'rsvp') {
+                    $invitation->forceFill([
+                        'rsvp_enabled' => $data['rsvp_enabled'],
+                        'rsvp_maybe_enabled' => $data['rsvp_enabled'] ? $data['rsvp_maybe_enabled'] : false,
+                    ])->save();
                 }
-            }
-
-            foreach (['title', 'slug', 'event_type', 'guest_name'] as $field) {
-                if (array_key_exists($field, $data)) {
-                    $invitation->{$field} = $data[$field];
+                if ($tab === 'ucapan' && array_key_exists('wishes_enabled', $data)) {
+                    $invitation->forceFill(['wishes_enabled' => $data['wishes_enabled']])->save();
                 }
+                if (in_array($tab, ['amplop-digital', 'daftar-rekening'], true)) {
+                    $invitation->giftAccounts()->delete();
+                    foreach ($data['gift_accounts'] ?? [] as $account) {
+                        $invitation->giftAccounts()->create($account);
+                    }
+                }
+                $this->saveContent($invitation, $tab, $data);
+            } elseif ($tab === 'rsvp') {
+                $invitation->forceFill([
+                    'rsvp_enabled' => $data['rsvp_enabled'],
+                    'rsvp_maybe_enabled' => $data['rsvp_enabled'] ? $data['rsvp_maybe_enabled'] : false,
+                ])->save();
+                $this->saveContent($invitation, $tab, $data);
+            } else {
+                throw ValidationException::withMessages(['tab' => 'Bagian editor tidak tersedia. Muat ulang halaman dan coba lagi.']);
             }
-            $invitation->save();
         });
 
+        Cache::forget('invitation.public.'.$previousSlug);
         Cache::forget('invitation.public.'.$invitation->slug);
 
         return response()->json(['saved' => true, 'status' => 'Tersimpan']);
+    }
+
+    private function saveContent(Invitation $invitation, string $tab, array $data): void
+    {
+        $invitation->contents()->updateOrCreate(['tab' => $tab], ['data' => $data]);
     }
 
     public function publish(Invitation $invitation): RedirectResponse

@@ -8,22 +8,25 @@
     <meta name="description" content="{{ $invitation['seo']['description'] }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Serif+Display&family=Inter:wght@400;500;600&family=Lato:wght@400;700&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="{{ asset('css/invitation.css') }}" rel="stylesheet">
 </head>
-<body class="invitation-body {{ $templateClass }}" style="--theme-primary: {{ $invitation['theme']['primary'] }}; --theme-secondary: {{ $invitation['theme']['secondary'] }};">
+<body class="invitation-body {{ $templateClass }} @if($invitation['preview_mode'])invitation-preview @endif" style="--theme-primary: {{ $invitation['theme']['primary'] }}; --theme-secondary: {{ $invitation['theme']['secondary'] }}; --font-heading: '{{ $invitation['theme']['font_heading'] }}'; --font-body: '{{ $invitation['theme']['font_body'] }}';">
 <div class="invitation-cover" id="cover">
+    @if($invitation['cover_image'])
+        <img class="invitation-cover-image" src="{{ $invitation['cover_image'] }}" alt="">
+    @endif
     <div class="cover-inner">
         <div class="cover-ornament"></div>
-        <p class="cover-kicker">The Wedding Celebration</p>
+        <p class="cover-kicker">{{ $invitation['event_type'] }}</p>
         <h1>
             @foreach($invitation['couple'] as $couple)
                 @if(!$loop->first)<span>&amp;</span>@endif
                 {{ $couple['nickname'] }}
             @endforeach
         </h1>
-        <p class="cover-date">{{ $invitation['events'][0]['starts_at'] }}</p>
+        <p class="cover-date">{{ $invitation['events'][0]['starts_at'] ?? 'Tanggal dan waktu akan diumumkan' }}</p>
         <div class="guest-card">
             <small>Kepada Yth.</small>
             <strong>{{ $guestName }}</strong>
@@ -34,42 +37,83 @@
     </div>
 </div>
 
-<main class="invitation-main" id="invitationMain" aria-hidden="true">
-    <section class="invitation-section invitation-intro">
-        <div class="section-ornament"></div>
-        <p class="section-kicker">Dengan penuh sukacita</p>
-        <h2>Kami Mengundang Anda</h2>
-        <p class="intro-copy">Merayakan cinta dan perjalanan baru kami bersama keluarga serta orang-orang terkasih.</p>
+<main class="invitation-main" id="invitationMain" aria-hidden="{{ $invitation['preview_mode'] ? 'false' : 'true' }}">
+    <section class="invitation-section invitation-cover-page" aria-labelledby="invitationCoverTitle">
+        @if($invitation['cover_image'])
+            <img class="invitation-cover-page-image" src="{{ $invitation['cover_image'] }}" alt="">
+        @endif
+        <div class="invitation-cover-page-content">
+            <p class="section-kicker">{{ $invitation['event_type'] }}</p>
+            <h2 id="invitationCoverTitle">
+                @foreach($invitation['couple'] as $couple)
+                    @if(!$loop->first)<span>&amp;</span>@endif
+                    {{ $couple['nickname'] }}
+                @endforeach
+            </h2>
+            <p class="cover-page-date">{{ $invitation['events'][0]['starts_at'] ?? 'Tanggal dan waktu akan diumumkan' }}</p>
+            <a class="outline-action" href="#invitationIntro">Lihat Isi Undangan <i class="bi bi-arrow-down"></i></a>
+        </div>
     </section>
 
+    <section class="invitation-section invitation-intro" id="invitationIntro">
+        <div class="section-ornament"></div>
+        <p class="section-kicker">Dengan penuh sukacita</p>
+        <h2>{{ $invitation['details']['intro_title'] ?? 'Kami Mengundang Anda' }}</h2>
+        <p class="intro-copy">{{ ($invitation['details']['message_opening'] ?? null) ?: 'Merayakan cinta dan perjalanan baru kami bersama keluarga serta orang-orang terkasih.' }}</p>
+    </section>
     <section class="invitation-section couple-section">
         <div class="couple-grid">
             @foreach($invitation['couple'] as $index => $couple)
                 <article class="couple-card">
-                    <div class="couple-photo"><span>{{ strtoupper(substr($couple['nickname'], 0, 1)) }}</span></div>
+                    <div class="couple-photo">
+                        @if(!empty($couple['photo']))
+                            <img src="{{ $couple['photo'] }}" alt="{{ $couple['name'] }}">
+                        @else
+                            <span>{{ strtoupper(substr($couple['nickname'], 0, 1)) }}</span>
+                        @endif
+                    </div>
                     <p class="couple-role">{{ $index === 0 ? 'Mempelai Pria' : 'Mempelai Wanita' }}</p>
                     <h3>{{ $couple['name'] }}</h3>
                     <p>{{ $couple['parents'] }}</p>
-                    <a href="#" aria-label="Instagram {{ $couple['nickname'] }}"><i class="bi bi-instagram"></i> {{ $couple['instagram'] }}</a>
+                    @if(!empty($couple['instagram']))
+                        <p><i class="bi bi-instagram"></i> {{ $couple['instagram'] }}</p>
+                    @endif
                 </article>
                 @if($loop->first)<div class="couple-divider">&amp;</div>@endif
             @endforeach
         </div>
     </section>
 
+    @if(!empty($invitation['events'][0]['starts_at_iso']))
     <section class="invitation-section countdown-section">
         <p class="section-kicker">Menuju hari bahagia</p>
         <h2>Hitung Mundur</h2>
-        <div class="countdown-grid" id="countdown">
-            @foreach(['Hari','Jam','Menit','Detik'] as $label)
-                <div><strong data-unit="{{ strtolower($label) }}">00</strong><span>{{ $label }}</span></div>
+        <div class="countdown-grid" id="countdown" data-countdown="{{ $invitation['events'][0]['starts_at_iso'] ?? '' }}">
+            @foreach(['hari' => 'Hari', 'jam' => 'Jam', 'menit' => 'Menit', 'detik' => 'Detik'] as $unit => $label)
+                <div><strong data-unit="{{ $unit }}">00</strong><span>{{ $label }}</span></div>
             @endforeach
         </div>
     </section>
+    @endif
 
+    @if(!count($invitation['events']) && (!empty($invitation['location']['location_name']) || !empty($invitation['location']['address'])))
+    <section class="invitation-section location-section">
+        <p class="section-kicker">Lokasi Acara</p>
+        <h2>{{ ($invitation['location']['location_name'] ?? null) ?: 'Lokasi acara' }}</h2>
+        @if(!empty($invitation['location']['address']))<p>{{ $invitation['location']['address'] }}</p>@endif
+        @if(!empty($invitation['location']['maps_url']))
+            <a class="outline-action" href="{{ $invitation['location']['maps_url'] }}" target="_blank" rel="noopener noreferrer">Lihat Peta</a>
+        @endif
+    </section>
+    @endif
+
+    @if(count($invitation['events']))
     <section class="invitation-section event-section">
         <p class="section-kicker">Acara Pernikahan</p>
-        <h2>Rangkaian Acara</h2>
+        <h2>{{ $invitation['details']['schedule_title'] ?? 'Rangkaian Acara' }}</h2>
+        @if(!empty($invitation['details']['additional_information']))
+            <p class="section-intro">{{ $invitation['details']['additional_information'] }}</p>
+        @endif
         <div class="event-grid">
             @foreach($invitation['events'] as $event)
                 <article class="event-card">
@@ -77,11 +121,14 @@
                     <h3>{{ $event['name'] }}</h3>
                     <p><i class="bi bi-calendar3"></i>{{ $event['starts_at'] }}</p>
                     <p><i class="bi bi-geo-alt"></i><strong>{{ $event['venue_name'] }}</strong><br>{{ $event['address'] }}</p>
-                    <a class="outline-action" href="{{ $event['maps_url'] }}" target="_blank" rel="noopener"><i class="bi bi-map"></i>Lihat Peta</a>
+                    @if(!empty($event['maps_url']) && $event['maps_url'] !== '#')
+                        <a class="outline-action" href="{{ $event['maps_url'] }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-map"></i>Lihat Peta</a>
+                    @endif
                 </article>
             @endforeach
         </div>
     </section>
+    @endif
 
     <section class="invitation-section story-section">
         <p class="section-kicker">Perjalanan Kami</p>
@@ -89,7 +136,13 @@
         <div class="story-grid">
             @foreach($invitation['stories'] as $story)
                 <article>
-                    <div class="story-image"><span>{{ substr($story['date_label'], 0, 4) }}</span></div>
+                    <div class="story-image">
+                        @if(!empty($story['image']))
+                            <img src="{{ $story['image'] }}" alt="{{ $story['title'] }}">
+                        @else
+                            <span>{{ substr((string) ($story['date_label'] ?? ''), 0, 4) }}</span>
+                        @endif
+                    </div>
                     <small>{{ $story['date_label'] }}</small>
                     <h3>{{ $story['title'] }}</h3>
                     <p>{{ $story['body'] }}</p>
@@ -103,17 +156,48 @@
         <h2>Momen Terindah</h2>
         <div class="gallery-grid">
             @foreach($invitation['gallery'] as $photo)
-                <figure><div><i class="bi bi-image"></i></div><figcaption>{{ $photo['caption'] }}</figcaption></figure>
+                <figure><img src="{{ $photo['path'] }}" alt="{{ $photo['caption'] }}"><figcaption>{{ $photo['caption'] }}</figcaption></figure>
             @endforeach
         </div>
     </section>
+
+    @if(!empty($invitation['quote']['quote']))
+    <section class="invitation-section quote-section">
+        <blockquote>{{ $invitation['quote']['quote'] }}</blockquote>
+        @if(!empty($invitation['quote']['quote_author']))<p>{{ $invitation['quote']['quote_author'] }}</p>@endif
+    </section>
+    @endif
+
+    @if(!empty($invitation['music']['youtube_embed_url']))
+    <section class="invitation-section music-section">
+        <p class="section-kicker">Musik dari YouTube</p>
+        @if(!empty($invitation['music']['title']))<h2>{{ $invitation['music']['title'] }}</h2>@endif
+        <iframe class="youtube-music-player" src="{{ $invitation['music']['youtube_embed_url'] }}" data-autoplay="{{ $invitation['music']['autoplay'] ? 'true' : 'false' }}" title="Pemutar musik YouTube" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        <p class="music-playback-note">Pemutar akan mencoba mulai setelah tamu membuka undangan. Jika browser memblokir putar otomatis, tekan tombol Putar pada pemutar.</p>
+    </section>
+    @elseif(!empty($invitation['music']['path']))
+    <section class="invitation-section music-section">
+        <p class="section-kicker">Musik Latar</p>
+        <p>{{ $invitation['music']['title'] ?: 'Musik untuk hari istimewa kami' }}</p>
+        <audio controls preload="none" data-autoplay="{{ $invitation['music']['autoplay'] ? 'true' : 'false' }}">
+            <source src="{{ $invitation['music']['path'] }}">
+        </audio>
+    </section>
+    @endif
+
+    @if(!empty($invitation['streaming']['streaming_url']))
+    <section class="invitation-section streaming-section">
+        <p class="section-kicker">Saksikan Secara Langsung</p>
+        <a class="outline-action" href="{{ $invitation['streaming']['streaming_url'] }}" target="_blank" rel="noopener noreferrer">{{ ($invitation['streaming']['streaming_label'] ?? null) ?: 'Buka Live Streaming' }}</a>
+    </section>
+    @endif
 
     @if($invitation['rsvp_enabled'])
     <section class="invitation-section rsvp-section">
         <p class="section-kicker">Konfirmasi Kehadiran</p>
         <h2>RSVP</h2>
         @if($invitation['guest_token'])
-            @if(session('success'))<p role="status">{{ session('success') }}</p>@endif
+            @if(session('rsvp_success'))<p role="status">{{ session('rsvp_success') }}</p>@endif
             <form class="rsvp-form" method="POST" action="{{ route('invitation.rsvp', ['slug' => $invitation['slug']]) }}">
                 @csrf
                 <input type="hidden" name="guest_token" value="{{ $invitation['guest_token'] }}">
@@ -138,7 +222,8 @@
     <section class="invitation-section wishes-section">
         <p class="section-kicker">Ucapan &amp; Doa</p>
         <h2>Berikan Ucapan</h2>
-        @if(session('success'))<p role="status">{{ session('success') }}</p>@endif
+        @if($invitation['wishes_intro'])<p>{{ $invitation['wishes_intro'] }}</p>@endif
+        @if(session('wish_success'))<p role="status">{{ session('wish_success') }}</p>@endif
         <form class="wish-form" method="POST" action="{{ route('invitation.wishes', ['slug' => $invitation['slug']]) }}">
             @csrf
             @if($invitation['guest_token'])<input type="hidden" name="guest_token" value="{{ $invitation['guest_token'] }}">@endif
@@ -156,6 +241,7 @@
     </section>
     @endif
 
+    @if($invitation['gift_enabled'] && count($invitation['gift_accounts']))
     <section class="invitation-section gift-section">
         <p class="section-kicker">Amplop Digital</p>
         <h2>Kirim Kado</h2>
@@ -165,15 +251,16 @@
                     <span>{{ $account['provider_name'] }}</span>
                     <strong>{{ $account['account_number'] }}</strong>
                     <small>a.n. {{ $account['account_name'] }}</small>
-                    @if($account['type'] === 'qris')<div class="qris-placeholder">QRIS</div>@endif
+                    @if($account['type'] === 'qris' && $account['qris_path'])<img class="qris-image" src="{{ $account['qris_path'] }}" alt="QRIS {{ $account['provider_name'] }}">@endif
                     @if($account['account_number'] !== '-')<button type="button" class="copy-account" data-copy="{{ $account['account_number'] }}">Salin Nomor</button>@endif
                 </article>
             @endforeach
         </div>
     </section>
+    @endif
 
     <section class="invitation-section closing-section">
-        <p>Merupakan kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir.</p>
+        <p>{{ ($invitation['details']['message_closing'] ?? null) ?: 'Merupakan kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir.' }}</p>
         <h2>
             @foreach($invitation['couple'] as $couple)
                 @if(!$loop->first)&amp; @endif{{ $couple['nickname'] }}
@@ -182,26 +269,71 @@
     </section>
 </main>
 
+@if(!empty($invitation['music']['path']))
 <button class="music-toggle" type="button" id="musicToggle" aria-label="Nyalakan musik"><i class="bi bi-music-note-beamed"></i></button>
+@endif
 
 <script>
+const backgroundAudio = document.querySelector('.music-section audio');
+const youtubeMusicPlayer = document.querySelector('.youtube-music-player');
+const musicToggle = document.getElementById('musicToggle');
+
+function startInvitationMusic() {
+    if (backgroundAudio && backgroundAudio.dataset.autoplay === 'true') {
+        backgroundAudio.play().then(() => {
+            if (musicToggle) {
+                musicToggle.classList.add('active');
+                musicToggle.setAttribute('aria-label', 'Matikan musik');
+            }
+        }).catch(() => {
+            if (musicToggle) musicToggle.setAttribute('aria-label', 'Gunakan kontrol musik untuk memulai');
+        });
+    }
+
+    if (youtubeMusicPlayer && youtubeMusicPlayer.dataset.autoplay === 'true') {
+        const playerUrl = new URL(youtubeMusicPlayer.src);
+        playerUrl.searchParams.set('autoplay', '1');
+        youtubeMusicPlayer.src = playerUrl.toString();
+        youtubeMusicPlayer.dataset.autoplay = 'started';
+    }
+}
+
 document.getElementById('openInvitation').addEventListener('click', function () {
+    startInvitationMusic();
     document.getElementById('cover').classList.add('is-open');
     document.getElementById('invitationMain').setAttribute('aria-hidden', 'false');
     setTimeout(function () { document.getElementById('cover').style.display = 'none'; window.scrollTo({ top: 0, behavior: 'smooth' }); }, 650);
 });
-document.getElementById('musicToggle').addEventListener('click', function () {
-    this.classList.toggle('active');
-    this.setAttribute('aria-label', this.classList.contains('active') ? 'Matikan musik' : 'Nyalakan musik');
+if (backgroundAudio && musicToggle) musicToggle.addEventListener('click', function () {
+    if (backgroundAudio.paused) {
+        backgroundAudio.play().then(() => {
+            this.classList.add('active');
+            this.setAttribute('aria-label', 'Matikan musik');
+        }).catch(() => {
+            this.setAttribute('aria-label', 'Gunakan kontrol musik untuk memulai');
+        });
+    } else {
+        backgroundAudio.pause();
+        this.classList.remove('active');
+        this.setAttribute('aria-label', 'Nyalakan musik');
+    }
 });
 document.querySelectorAll('.copy-account').forEach(function(button) {
     button.addEventListener('click', function () {
-        navigator.clipboard?.writeText(button.dataset.copy);
-        button.textContent = 'Tersalin';
+        if (!navigator.clipboard) {
+            button.textContent = 'Salin nomor secara manual';
+            return;
+        }
+        navigator.clipboard.writeText(button.dataset.copy).then(() => {
+            button.textContent = 'Tersalin';
+        }).catch(() => {
+            button.textContent = 'Salin nomor secara manual';
+        });
     });
 });
-const target = new Date('2026-12-12T08:00:00+07:00');
-setInterval(function () {
+const countdown = document.getElementById('countdown');
+const target = countdown ? new Date(countdown.dataset.countdown) : null;
+if (target && Number.isFinite(target.getTime())) setInterval(function () {
     const remaining = Math.max(0, target - new Date());
     const units = {
         hari: Math.floor(remaining / 86400000),
@@ -214,6 +346,7 @@ setInterval(function () {
         if (node) node.textContent = String(entry[1]).padStart(2, '0');
     });
 }, 1000);
+else if (countdown) countdown.hidden = true;
 </script>
 </body>
 </html>

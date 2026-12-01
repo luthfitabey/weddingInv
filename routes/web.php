@@ -104,6 +104,8 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::get('/dashboard/invitations', [UserInvitationController::class, 'index'])->name('invitation.index');
     Route::post('/dashboard/invitations', [UserInvitationController::class, 'create'])->name('invitation.create');
     Route::get('/dashboard/invitations/{invitation}/editor', [UserInvitationController::class, 'editor'])->name('invitation.editor');
+    Route::get('/dashboard/invitations/{invitation}/preview', [PublicInvitationController::class, 'preview'])->name('invitation.preview');
+    Route::post('/dashboard/invitations/{invitation}/media', [UserInvitationController::class, 'uploadMedia'])->name('invitation.media.upload');
     Route::put('/dashboard/invitations/{invitation}/tabs/{tab}', [UserInvitationController::class, 'saveTab'])->name('invitation.tab.save');
     Route::post('/dashboard/invitations/{invitation}/publish', [UserInvitationController::class, 'publish'])->name('invitation.publish');
     Route::post('/dashboard/invitations/{invitation}/unpublish', [UserInvitationController::class, 'unpublish'])->name('invitation.unpublish');

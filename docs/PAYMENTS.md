@@ -19,6 +19,12 @@ MIDTRANS_IS_PRODUCTION=false
 
 Kredensial sandbox hanya untuk environment test. Untuk produksi, set key production yang disediakan akun merchant, verifikasi dengan transaksi kecil yang disetujui, dan hanya lalu ubah `MIDTRANS_IS_PRODUCTION=true`. Jangan memasukkan key ke Git atau halaman admin. `MIDTRANS_CLIENT_KEY` saat ini disediakan untuk kebutuhan integrasi browser, sedangkan alur redirect server-side memakai Server Key.
 
+## Metode pembayaran checkout
+
+Pengaturan admin `payment.enabled_methods` menjadi sumber kebenaran untuk pilihan checkout dan validasi backend. Nilai yang didukung adalah `qris`, `va`, `ewallet`, dan `manual`. Seeder menginisialisasi daftar kosong, sehingga admin harus mengaktifkan metode yang memang akan diproses.
+
+Metode Midtrans hanya ditampilkan jika `MIDTRANS_SERVER_KEY` tidak kosong dan metodenya diaktifkan. Transfer manual tidak memerlukan credential gateway. Credential yang tidak kosong tetapi tidak valid akan ditolak provider ketika transaksi dibuat; checkout lalu menampilkan error, dan status order tetap belum dibayar.
+
 ## Webhook dan status finansial
 
 Daftarkan URL publik `https://<domain>/webhooks/midtrans` pada dashboard Midtrans. Endpoint ini dikecualikan dari CSRF web middleware karena server Midtrans tidak memiliki session; service memverifikasi signature SHA-512 atas `order_id + status_code + gross_amount + Server Key` dengan perbandingan konstan, memeriksa nominal exact hingga dua digit desimal, lalu mengunci order/payment.
@@ -28,12 +34,19 @@ Daftarkan URL publik `https://<domain>/webhooks/midtrans` pada dashboard Midtran
 - Notifikasi duplicate idempotent; challenge dan accept yang datang terpisah diproses sebagai event berbeda.
 - Status paid tidak diturunkan oleh notifikasi gagal/kedaluwarsa yang datang terlambat.
 - Signature, authorization header, dan secret tidak disimpan dalam payment log.
+- Jika notifikasi sukses datang setelah order lokal kedaluwarsa, sistem tidak memberikan entitlement dan menandai transaksi expired; jurnal revenue/refund tidak dibuat otomatis. Rekonsiliasi kasus ini memerlukan kebijakan keuangan dan proses manual.
 
 Redirect browser Midtrans hanya membawa user kembali ke halaman status; status pembayaran tidak dipercaya dari browser. Webhook adalah sumber mutasi status.
 
 ## Pembayaran manual
 
 Transfer manual menyimpan bukti di disk `local` privat, dibatasi tipe file dan ukuran, serta hanya dapat diakses melalui route admin yang berpermission. Verifikasi/reject dicatat dengan petugas, waktu, alasan/history, dan revenue ledger idempotent.
+
+## Subscription dan expiry
+
+Order paket membuat subscription `pending` tanpa hak akses. Pembayaran Midtrans tervalidasi atau persetujuan bukti manual mengubah subscription menjadi `active`; pembayaran gagal/rejected menjadi `cancelled`; masa berakhir atau order pending yang kedaluwarsa menjadi `expired`. Pembelian awal saat paket masih aktif hanya dapat memperpanjang paket yang sama, dengan tanggal mulai setelah periode aktif/terjadwal terakhir. Auto-renewal tidak digunakan.
+
+Laravel Scheduler menjalankan `subscriptions:expire` setiap jam. Server production harus menjalankan `php artisan schedule:run` setiap menit melalui cron/scheduler hosting. Untuk verifikasi operasional sekali jalan, jalankan `php artisan subscriptions:expire`; command ini mempertahankan histori dan tidak menghapus undangan maupun akses template satuan.
 
 ## Testing dan batasan
 

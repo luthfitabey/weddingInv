@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Invitation;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\Template;
+use App\Models\User;
 use App\Models\UserPackageSubscription;
 use App\Models\UserTemplateAccess;
 use App\Models\UserTemplateEntitlement;
@@ -95,7 +97,8 @@ class AccessService
 
             $subscriptions = $this->activePackageSubscriptions($userId, true);
             foreach ($subscriptions as $subscription) {
-                if ($this->usedPackageTemplateQuota($subscription->id) >= (int) $subscription->package->template_quota) {
+                $templateQuota = $subscription->quota('template_quota');
+                if ($templateQuota !== null && $this->usedPackageTemplateQuota($subscription->id) >= $templateQuota) {
                     continue;
                 }
                 UserTemplateEntitlement::query()->firstOrCreate(
@@ -123,7 +126,8 @@ class AccessService
     private function hasAvailablePackageTemplateQuota(int $userId): bool
     {
         foreach ($this->activePackageSubscriptions($userId) as $subscription) {
-            if ($this->usedPackageTemplateQuota($subscription->id) < (int) $subscription->package->template_quota) {
+            $templateQuota = $subscription->quota('template_quota');
+            if ($templateQuota === null || $this->usedPackageTemplateQuota($subscription->id) < $templateQuota) {
                 return true;
             }
         }
@@ -135,9 +139,8 @@ class AccessService
     {
         $query = UserPackageSubscription::query()
             ->active()
-            ->with('package')
+            ->with(['package', 'order.items'])
             ->where('user_id', $userId)
-            ->whereHas('package', fn ($package) => $package->where('template_quota', '>', 0))
             ->orderByDesc('started_at');
 
         if ($lock) {
@@ -166,19 +169,78 @@ class AccessService
 
             foreach ($order->items as $item) {
                 if ($item->product_type === 'package') {
+                    $subscription = UserPackageSubscription::query()
+                        ->where('order_id', $order->id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($subscription?->status === 'active') {
+                        continue;
+                    }
+                    if ($subscription && $subscription->status !== 'pending') {
+                        throw ValidationException::withMessages([
+                            'order' => 'Subscription pada pesanan ini tidak berada dalam status pending.',
+                        ]);
+                    }
+
+                    User::query()->whereKey($order->user_id)->lockForUpdate()->firstOrFail();
                     $package = Package::query()->whereKey($item->package_id)->firstOrFail();
                     $snapshot = $item->product_snapshot ?? [];
-                    $duration = $snapshot['duration_days'] ?? null;
-                    $startedAt = now();
-                    UserPackageSubscription::query()->firstOrCreate(
-                        ['order_id' => $order->id],
-                        [
-                            'user_id' => $order->user_id,
-                            'package_id' => $package->id,
-                            'started_at' => $startedAt,
-                            'expires_at' => $duration ? $startedAt->copy()->addDays((int) $duration) : null,
-                        ]
-                    );
+                    $duration = (int) ($snapshot['duration_days'] ?? $package->duration_days);
+                    if ($duration < 1) {
+                        throw ValidationException::withMessages([
+                            'order' => 'Paket pada pesanan tidak memiliki durasi subscription yang valid.',
+                        ]);
+                    }
+                    $previous = UserPackageSubscription::query()
+                        ->where('user_id', $order->user_id)
+                        ->where('package_id', $package->id)
+                        ->where('status', 'active')
+                        ->whereNotNull('expires_at')
+                        ->where('expires_at', '>', now())
+                        ->orderByDesc('expires_at')
+                        ->lockForUpdate()
+                        ->first();
+                    $otherActivePackage = UserPackageSubscription::query()
+                        ->where('user_id', $order->user_id)
+                        ->where('status', 'active')
+                        ->where('package_id', '!=', $package->id)
+                        ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                        ->exists();
+                    if ($otherActivePackage) {
+                        throw ValidationException::withMessages([
+                            'order' => 'Subscription paket lain masih aktif; pesanan ini tidak dapat mengaktifkan paket yang berbeda.',
+                        ]);
+                    }
+                    $startedAt = $previous && $previous->expires_at->gt(now())
+                        ? $previous->expires_at->copy()
+                        : now();
+                    $attributes = [
+                        'user_id' => $order->user_id,
+                        'package_id' => $package->id,
+                        'renewed_from_id' => $previous?->id,
+                        'started_at' => $startedAt,
+                        'expires_at' => $startedAt->copy()->addDays($duration),
+                        'status' => 'active',
+                    ];
+                    $expiresAt = $attributes['expires_at'];
+                    if ($subscription) {
+                        $subscription->update($attributes);
+                    } else {
+                        $subscription = UserPackageSubscription::query()->create($attributes + ['order_id' => $order->id]);
+                    }
+                    $renewedSubscriptionIds = UserPackageSubscription::query()
+                        ->where('user_id', $order->user_id)
+                        ->where('package_id', $package->id)
+                        ->where('status', 'active')
+                        ->whereNotNull('expires_at')
+                        ->where('expires_at', '>', now())
+                        ->pluck('id');
+                    UserTemplateEntitlement::query()
+                        ->where('user_id', $order->user_id)
+                        ->where('source', 'package')
+                        ->whereIn('source_id', $renewedSubscriptionIds)
+                        ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                        ->update(['expires_at' => $expiresAt]);
 
                     continue;
                 }
@@ -208,5 +270,45 @@ class AccessService
                 );
             }
         });
+    }
+
+    public function assertGuestQuota(Invitation $invitation, int $additionalGuests): void
+    {
+        $subscription = UserPackageSubscription::query()
+            ->active()
+            ->with(['package', 'order.items'])
+            ->where('user_id', $invitation->user_id)
+            ->latest('started_at')
+            ->first();
+        if (! $subscription) {
+            return;
+        }
+
+        $guestQuota = $subscription->quota('guest_quota');
+        if ($guestQuota !== null && $invitation->guests()->count() + $additionalGuests > $guestQuota) {
+            throw ValidationException::withMessages([
+                'guest' => 'Kuota tamu paket aktif Anda untuk undangan ini telah habis.',
+            ]);
+        }
+    }
+
+    public function assertGalleryQuota(Invitation $invitation, int $galleryCount): void
+    {
+        $subscription = UserPackageSubscription::query()
+            ->active()
+            ->with(['package', 'order.items'])
+            ->where('user_id', $invitation->user_id)
+            ->latest('started_at')
+            ->first();
+        if (! $subscription) {
+            return;
+        }
+
+        $galleryQuota = $subscription->quota('gallery_quota');
+        if ($galleryQuota !== null && $galleryCount > $galleryQuota) {
+            throw ValidationException::withMessages([
+                'gallery' => 'Jumlah foto melebihi kuota galeri paket aktif Anda.',
+            ]);
+        }
     }
 }

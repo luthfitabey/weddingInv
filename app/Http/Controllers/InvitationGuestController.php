@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Invitation;
 use App\Models\InvitationGuest;
+use App\Models\User;
+use App\Services\AccessService;
 use App\Services\GuestQrCode;
 use App\Services\GuestSpreadsheetService;
 use Illuminate\Database\Eloquent\Collection;
@@ -73,13 +75,16 @@ class InvitationGuestController extends Controller
         return view('mockup.user.guest-form', ['invitation' => $invitation, 'guest' => null]);
     }
 
-    public function store(Request $request, Invitation $invitation): RedirectResponse
+    public function store(Request $request, Invitation $invitation, AccessService $access): RedirectResponse
     {
         Gate::authorize('update', $invitation);
         $attributes = $request->validate($this->guestRules());
-        $this->rejectDuplicate($invitation, $attributes);
-
-        $invitation->guests()->create($attributes);
+        DB::transaction(function () use ($invitation, $attributes, $access): void {
+            User::query()->whereKey($invitation->user_id)->lockForUpdate()->firstOrFail();
+            $this->rejectDuplicate($invitation, $attributes);
+            $access->assertGuestQuota($invitation, 1);
+            $invitation->guests()->create($attributes);
+        });
 
         return redirect()->route('invitation.guests.index', $invitation)->with('success', 'Tamu berhasil ditambahkan.');
     }
@@ -191,7 +196,7 @@ class InvitationGuestController extends Controller
         ]);
     }
 
-    public function import(Request $request, Invitation $invitation, string $batch): RedirectResponse
+    public function import(Request $request, Invitation $invitation, string $batch, AccessService $access): RedirectResponse
     {
         Gate::authorize('update', $invitation);
         abort_unless(Str::isUuid($batch), 404);
@@ -204,15 +209,19 @@ class InvitationGuestController extends Controller
             404
         );
 
-        [$rows, $duplicates] = $this->spreadsheets->removeExistingDuplicates($invitation, $preview['valid']);
-        $created = DB::transaction(function () use ($invitation, $rows): int {
+        [$created, $failed] = DB::transaction(function () use ($invitation, $preview, $access): array {
+            User::query()->whereKey($invitation->user_id)->lockForUpdate()->firstOrFail();
+            [$rows, $duplicates] = $this->spreadsheets->removeExistingDuplicates($invitation, $preview['valid']);
+            $access->assertGuestQuota($invitation, count($rows));
             foreach ($rows as $row) {
                 $invitation->guests()->create($row);
             }
 
-            return count($rows);
+            return [
+                count($rows),
+                count($preview['failed']) + count($duplicates),
+            ];
         });
-        $failed = count($preview['failed']) + count($duplicates);
         $request->session()->forget($key);
 
         return redirect()->route('invitation.guests.index', $invitation)

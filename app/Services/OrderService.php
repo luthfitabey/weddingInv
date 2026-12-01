@@ -62,25 +62,43 @@ class OrderService
         return DB::transaction(function () use ($userId, $packageSlug, $voucherCode, $method) {
             User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
 
-            $hasActivePackage = UserPackageSubscription::query()->active()->where('user_id', $userId)->exists();
-            $hasPendingPackage = Order::query()
-                ->where('user_id', $userId)
-                ->where('status', OrderStatus::Pending)
-                ->where('expires_at', '>', now())
-                ->whereHas('items', fn ($items) => $items->where('product_type', 'package'))
-                ->exists();
-            if ($hasActivePackage || $hasPendingPackage) {
-                throw ValidationException::withMessages([
-                    'package' => 'Anda sudah memiliki paket aktif atau pesanan paket yang menunggu pembayaran. Pembelian paket baru dapat dilakukan setelah status tersebut berakhir.',
-                ]);
-            }
-
             $package = Package::query()
                 ->with('features')
                 ->where('slug', $packageSlug)
                 ->where('is_active', true)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if (! $package->duration_days || $package->duration_days < 1) {
+                throw ValidationException::withMessages([
+                    'package' => 'Paket berbayar harus memiliki durasi subscription yang valid.',
+                ]);
+            }
+
+            $activePackages = UserPackageSubscription::query()
+                ->where('user_id', $userId)
+                ->where('status', 'active')
+                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->lockForUpdate()
+                ->get();
+            $hasOtherActivePackage = $activePackages->contains(
+                fn (UserPackageSubscription $subscription) => $subscription->package_id !== $package->id
+            );
+            $hasIndefiniteSamePackage = $activePackages->contains(
+                fn (UserPackageSubscription $subscription) => $subscription->package_id === $package->id
+                    && $subscription->expires_at === null
+            );
+            $hasPendingPackage = Order::query()
+                ->where('user_id', $userId)
+                ->where('status', OrderStatus::Pending)
+                ->where('expires_at', '>', now())
+                ->whereHas('items', fn ($items) => $items->where('product_type', 'package'))
+                ->exists();
+            if ($hasOtherActivePackage || $hasIndefiniteSamePackage || $hasPendingPackage) {
+                throw ValidationException::withMessages([
+                    'package' => 'Perpanjangan awal hanya tersedia untuk paket yang sama dan memiliki tanggal berakhir. Paket lain dapat dibeli setelah paket aktif berakhir; selesaikan atau tunggu pesanan paket yang masih tertunda.',
+                ]);
+            }
+
             $subtotal = (int) $package->current_price;
             if ($subtotal < 1) {
                 throw ValidationException::withMessages(['package' => 'Harga paket harus lebih besar dari nol untuk checkout.']);
@@ -88,7 +106,7 @@ class OrderService
 
             [$voucher, $discount] = $this->discount($userId, $subtotal, $voucherCode);
 
-            return $this->makeOrder(
+            $order = $this->makeOrder(
                 $userId,
                 $subtotal,
                 $discount,
@@ -100,6 +118,8 @@ class OrderService
                     'name' => $package->name,
                     'snapshot' => [
                         'slug' => $package->slug,
+                        'description' => $package->description,
+                        'price' => $subtotal,
                         'duration_days' => $package->duration_days,
                         'invitation_quota' => $package->invitation_quota,
                         'guest_quota' => $package->guest_quota,
@@ -112,6 +132,14 @@ class OrderService
                     ],
                 ]
             );
+            UserPackageSubscription::query()->create([
+                'user_id' => $userId,
+                'package_id' => $package->id,
+                'order_id' => $order->id,
+                'status' => 'pending',
+            ]);
+
+            return $order;
         });
     }
 

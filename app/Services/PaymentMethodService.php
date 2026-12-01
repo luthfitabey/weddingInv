@@ -23,7 +23,13 @@ class PaymentMethodService
             return [];
         }
 
-        return array_values(array_intersect(self::SUPPORTED_METHODS, $methods));
+        $enabled = array_values(array_intersect(self::SUPPORTED_METHODS, $methods));
+        $midtransConfigured = trim((string) config('services.midtrans.server_key')) !== '';
+
+        return array_values(array_filter(
+            $enabled,
+            fn (string $method): bool => $method === 'manual' || $midtransConfigured
+        ));
     }
 
     public function labels(): array

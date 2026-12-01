@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\PaymentLog;
+use App\Models\UserPackageSubscription;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use Illuminate\Support\Facades\DB;
@@ -94,6 +95,7 @@ class PaymentWebhookService
                         'note' => 'Pembayaran berhasil diterima setelah masa berlaku order berakhir; entitlement tidak diberikan.',
                     ]);
                     $this->releaseVoucher($order->id);
+                    $this->updatePendingSubscriptionStatus($order->id, 'expired');
 
                     return;
                 }
@@ -130,6 +132,7 @@ class PaymentWebhookService
                     'note' => 'Status diperbarui dari notifikasi Midtrans tervalidasi.',
                 ]);
                 $this->releaseVoucher($order->id);
+                $this->updatePendingSubscriptionStatus($order->id, 'cancelled');
             } elseif ($transactionStatus === 'expire') {
                 $previousStatus = $order->status->value;
                 $order->update(['status' => OrderStatus::Expired]);
@@ -142,6 +145,7 @@ class PaymentWebhookService
                     'note' => 'Status diperbarui dari notifikasi Midtrans tervalidasi.',
                 ]);
                 $this->releaseVoucher($order->id);
+                $this->updatePendingSubscriptionStatus($order->id, 'expired');
             }
         });
     }
@@ -177,5 +181,13 @@ class PaymentWebhookService
             ->where('status', 'reserved')
             ->lockForUpdate()
             ->update(['status' => 'released']);
+    }
+
+    private function updatePendingSubscriptionStatus(int $orderId, string $status): void
+    {
+        UserPackageSubscription::query()
+            ->where('order_id', $orderId)
+            ->where('status', 'pending')
+            ->update(['status' => $status]);
     }
 }

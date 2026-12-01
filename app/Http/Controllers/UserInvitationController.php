@@ -54,10 +54,11 @@ class UserInvitationController extends Controller
             $activeSubscription = UserPackageSubscription::query()
                 ->active()
                 ->where('user_id', $userId)
-                ->with('package')
+                ->with(['package', 'order.items'])
                 ->lockForUpdate()
                 ->first();
-            if ($activeSubscription && $request->user()->invitations()->count() >= (int) $activeSubscription->package->invitation_quota) {
+            $invitationQuota = $activeSubscription?->quota('invitation_quota');
+            if ($activeSubscription && $invitationQuota !== null && $request->user()->invitations()->count() >= $invitationQuota) {
                 throw ValidationException::withMessages([
                     'invitation' => 'Kuota undangan paket aktif Anda telah habis.',
                 ]);
@@ -96,12 +97,16 @@ class UserInvitationController extends Controller
         ]);
     }
 
-    public function saveTab(InvitationTabRequest $request, Invitation $invitation, string $tab): JsonResponse
+    public function saveTab(InvitationTabRequest $request, Invitation $invitation, string $tab, AccessService $access): JsonResponse
     {
         Gate::authorize('update', $invitation);
 
-        DB::transaction(function () use ($request, $invitation, $tab) {
+        DB::transaction(function () use ($request, $invitation, $tab, $access) {
             $data = $request->validated();
+            if ($tab === 'galeri-foto' && array_key_exists('gallery', $data)) {
+                User::query()->whereKey($invitation->user_id)->lockForUpdate()->firstOrFail();
+                $access->assertGalleryQuota($invitation, count($data['gallery']));
+            }
             $invitation->contents()->updateOrCreate(['tab' => $tab], ['data' => $data]);
 
             if (in_array($tab, ['lokasi', 'susunan-acara'], true) && array_key_exists('events', $data)) {

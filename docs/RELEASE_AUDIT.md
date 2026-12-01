@@ -19,6 +19,8 @@ Status berdasarkan implementasi dan test saat ini; `Partial` berarti sebagian al
 | RSVP dan wishes | Complete | Token per undangan, rate limit, moderation, rekap/export dan escaping diuji |
 | QR/check-in | Complete | QR SVG lokal, check-in token dan duplikasi diuji |
 | Checkout/Midtrans Snap | Partial | Snap request server-side dan alur webhook diuji dengan HTTP fake; belum dites terhadap akun sandbox/live merchant |
+| Premium subscription | Partial (feature tests) | Pending/active/expired/cancelled, verified payment, same-package renewal, duration, dan expiry command diuji; recurring billing/user cancellation tidak didukung |
+| Package quotas | Partial (feature tests) | Invitation/template quota dipertahankan; guest/gallery quota aktif diuji per invitation; capability fitur paket belum terpetakan dari label |
 | Webhook/revenue ledger | Complete (code/tests) | Signature, nominal exact, idempotency, fraud challenge/accept, paid status monotonic diuji; tetap perlu sandbox verification |
 | Manual payment | Complete | Bukti privat, owner/admin access, single verification dan ledger diuji |
 | Admin dashboard/user/templates/packages/vouchers/orders/CMS | Complete (feature tests) | Query DB, permission, transaksi/manual verification, settings/CMS diuji |
@@ -77,6 +79,10 @@ Scan source bersifat statis dan bukan penetration test. Belum ada live review re
 10. `2026_11_30_100000_add_admin_management_fields.php`
 11. `2026_11_30_110000_create_financial_ledger_tables.php`
 12. `2026_11_30_120000_add_midtrans_snap_fields_to_payments_table.php`
+13. `2026_12_01_090000_restrict_voucher_redemption_deletion.php`
+14. `2026_12_01_091000_standardize_public_brand_and_legal_drafts.php`
+15. `2026_12_01_100000_complete_commerce_entitlements.php`
+16. `2026_12_01_110000_add_subscription_lifecycle_and_package_description.php`
 
 ## Route inventory
 
@@ -107,3 +113,13 @@ Configure as needed from `.env.example`; values are never stored in docs:
 ## Release decision
 
 **Not production-ready yet.** Before release: complete all editor tabs, run a real Midtrans sandbox transaction with a reachable HTTPS webhook, verify SMTP/queue behavior, test database concurrency on the target engine, set up and restore-test backups, configure TLS/reverse proxy/log monitoring, and profile staging workloads. Production mode must only be enabled with production Midtrans credentials.
+
+## Batch 02 — Commerce Completion
+
+The local changes add a database-backed subscription lifecycle, manual same-package renewal, hourly expiry processing, package description snapshots, active-package guest/gallery quotas, and dashboard subscription history. Existing template purchase, manual payment, voucher, webhook, and ledger flows remain in place.
+
+Batch 02 verification: the targeted commerce tests pass (40 tests, 284 assertions), the full suite passes (106 tests, 779 assertions; one risky test is reported), Pint and `git diff --check` pass, and Blade view compilation succeeds. MySQL/production migrations and live payment-provider flows were not run.
+
+Baseline commerce tests passed (18 tests, 153 assertions). No live Midtrans transaction, production migration, deployment, commit, or push was performed.
+
+Known release limitations: free-form package feature labels do not enforce backend capabilities; recurring billing, user cancellation, package changes while active, and refunds are not implemented. A provider success notification arriving after local order expiry currently leaves the order/payment expired, grants no access, and does not create a revenue journal; define reconciliation/refund/liability handling before production. See `docs/PACKAGE_CHECKOUT_DESIGN.md` and `docs/PAYMENTS.md`.

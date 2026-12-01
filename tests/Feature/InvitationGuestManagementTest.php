@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\InvitationStatus;
 use App\Models\Invitation;
+use App\Models\Package;
 use App\Models\Template;
 use App\Models\User;
+use App\Models\UserPackageSubscription;
 use App\Services\GuestSpreadsheetService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -75,6 +77,50 @@ class InvitationGuestManagementTest extends TestCase
             ->assertSessionHasErrors('whatsapp');
 
         $this->assertDatabaseCount('invitation_guests', 1);
+    }
+
+    public function test_active_package_guest_and_gallery_quotas_are_enforced_by_backend(): void
+    {
+        $this->freezeTime();
+        [$owner, $invitation] = $this->makeOwnedInvitation();
+        $package = Package::query()->create([
+            'name' => 'Essential',
+            'slug' => 'essential',
+            'price' => 39000,
+            'invitation_quota' => 2,
+            'guest_quota' => 1,
+            'gallery_quota' => 1,
+            'template_quota' => 1,
+            'duration_days' => 30,
+            'is_active' => true,
+        ]);
+        UserPackageSubscription::query()->create([
+            'user_id' => $owner->id,
+            'package_id' => $package->id,
+            'started_at' => now()->subDay(),
+            'expires_at' => now()->addDays(29),
+            'status' => 'active',
+        ]);
+        $invitation->guests()->create($this->guestData());
+
+        $this->actingAs($owner)
+            ->post(route('invitation.guests.store', $invitation), $this->guestData([
+                'name' => 'Tamu Kedua',
+                'whatsapp' => '+62 812 0000 0002',
+            ]))
+            ->assertSessionHasErrors('guest');
+
+        $this->actingAs($owner)
+            ->putJson(route('invitation.tab.save', [$invitation, 'galeri-foto']), [
+                'gallery' => [
+                    ['path' => 'gallery/one.jpg'],
+                    ['path' => 'gallery/two.jpg'],
+                ],
+            ])
+            ->assertJsonValidationErrors('gallery');
+
+        $this->assertDatabaseCount('invitation_guests', 1);
+        $this->assertDatabaseCount('invitation_galleries', 0);
     }
 
     public function test_import_preview_detects_existing_and_in_file_duplicates_then_imports_valid_rows(): void

@@ -4,6 +4,7 @@
     <div class="form-row">
         <div class="form-group col-md-6"><label>Nama</label><input class="form-control" name="name" value="{{ old('name', $package?->name) }}" required></div>
         <div class="form-group col-md-6"><label>Slug</label><input class="form-control" name="slug" value="{{ old('slug', $package?->slug) }}" required></div>
+        <div class="form-group col-12"><label>Deskripsi</label><textarea class="form-control" name="description" rows="2" maxlength="2000">{{ old('description', $package?->description) }}</textarea></div>
         <div class="form-group col-md-4"><label>Harga (Rp)</label><input class="form-control" type="number" min="0" name="price" value="{{ old('price', $package?->price ?? 0) }}" required></div>
         <div class="form-group col-md-4"><label>Durasi (hari)</label><input class="form-control" type="number" min="1" name="duration_days" value="{{ old('duration_days', $package?->duration_days) }}" placeholder="Tidak terbatas"></div>
         <div class="form-group col-md-4"><label>Kuota template</label><input class="form-control" type="number" min="0" name="template_quota" value="{{ old('template_quota', $package?->template_quota) }}" placeholder="Tidak dibatasi"></div>

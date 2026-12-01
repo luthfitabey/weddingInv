@@ -212,3 +212,33 @@
 - `WebsiteSettingsSeeder` mengisi `mail.from_name` dan `mail.from_address` dari konfigurasi mail, memperbaiki nilai yang kosong saat seeding ulang, dan mempertahankan sender settings kustom yang sudah terisi. `DatabaseSeeder` sudah memanggil seeder tersebut.
 - `config/mail.php` tetap menyediakan alamat fallback valid jika environment tidak mengatur `MAIL_FROM_ADDRESS`. Form admin untuk memperbarui nama/alamat pengirim tetap bekerja.
 - Validasi: `MailFromSettingsTest` — 4 test lulus, 15 assertion; test mengirim verification mail dengan array transport dan memeriksa header `From`, fallback/override settings, serta seeding missing/empty/custom values. Suite penuh: 93 test lulus, 668 assertion, tanpa failure; runner masih melaporkan satu test risky yang juga ada pada suite sebelumnya.
+
+## Batch 02 — Commerce Completion
+
+**Status: implementasi dan validasi selesai.** Baseline Stage 0 dan suite penuh lulus; hasil verifikasi akhir dicatat di bawah.
+
+### Implementasi
+
+- Mempertahankan checkout template satuan, voucher, webhook, manual payment, invoice, dan accounting yang sudah tersedia.
+- Memperluas akses template gratis melalui entitlement idempotent tanpa membuat order/payment/jurnal fiktif.
+- Paket berbayar memerlukan durasi aktif; order menyimpan snapshot paket dan membuat subscription `pending`. Pembayaran tervalidasi mengaktifkannya, kegagalan membatalkan, dan kedaluwarsa memberi status `expired`.
+- Perpanjangan manual paket yang sama dimulai sesudah periode aktif/terjadwal terakhir; paket lain menunggu expiry. Hak template dari paket yang diperpanjang ikut diperpanjang, sedangkan pembelian template satuan tidak berubah.
+- Menambahkan expiry command terjadwal per jam, serta penegakan kuota tamu dan galeri per undangan dari paket aktif.
+- Menampilkan deskripsi paket, status/periode/riwayat subscription dan pemisahan jenis produk di dashboard. Metode checkout Midtrans tidak tersedia ketika Server Key kosong; pengaturan kosong menolak checkout.
+- Menambahkan migration `2026_12_01_110000_add_subscription_lifecycle_and_package_description.php`.
+
+### Batasan dan keputusan aman
+
+- Pembelian berbeda paket saat subscription aktif, upgrade/downgrade otomatis, recurring billing, dan refund tidak didukung.
+- Fitur paket masih berupa teks administrator; tanpa capability key, label tersebut ditampilkan/disimpan sebagai snapshot, bukan dipakai sebagai aturan authorization.
+- Kuota tamu/galeri hanya diterapkan saat ada subscription aktif; data yang sudah tersimpan tidak dihapus saat berakhir.
+- Credential Midtrans diperiksa keberadaannya di checkout; key yang tidak kosong tetapi ditolak provider menghasilkan error saat transaksi dibuat.
+- Callback pembayaran sukses yang tiba setelah order expired tidak memberikan entitlement maupun jurnal revenue; kebijakan refund/liability/reconciliation masih perlu ditentukan sebelum production.
+
+### Validasi
+
+- Baseline: `php artisan test tests\Feature\BusinessFlowTest.php tests\Feature\PaymentWebhookTest.php` — 18 test lulus, 153 assertion.
+- Targeted post-change: `php artisan test tests\Feature\PaymentWebhookTest.php tests\Feature\InvitationGuestManagementTest.php` — 40 test lulus, 284 assertion.
+- Full suite: `php artisan test` — 106 test lulus, 779 assertion; runner melaporkan 1 risky test (tidak menyebabkan exit failure).
+- `vendor\bin\pint --test` pada seluruh PHP yang berubah dan `git diff --check` — lulus.
+- `php artisan schedule:list` menampilkan `subscriptions:expire` setiap jam. Semua test menggunakan SQLite in-memory; migration MySQL/production tidak dijalankan.

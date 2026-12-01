@@ -14,7 +14,7 @@ class Package extends Model
     protected $appends = ['current_price'];
 
     protected $fillable = [
-        'name', 'slug', 'price', 'invitation_quota', 'guest_quota',
+        'name', 'slug', 'description', 'price', 'invitation_quota', 'guest_quota',
         'gallery_quota', 'is_featured', 'is_active', 'sort_order',
         'duration_days', 'template_quota', 'promotional_price',
         'promotion_starts_at', 'promotion_ends_at',

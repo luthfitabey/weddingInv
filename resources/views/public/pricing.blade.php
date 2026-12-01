@@ -4,14 +4,14 @@
 @section('content')
 <section class="catalog-header">
     <div class="container">
-        <x-page-header eyebrow="Harga" title="Paket sederhana, fitur lengkap" subtitle="Satu pembayaran untuk undangan digital yang siap dibagikan." />
+        <x-page-header eyebrow="Harga" title="Paket sederhana, fitur lengkap" subtitle="Pilih masa aktif paket dan perpanjang secara manual sesuai kebutuhan." />
     </div>
 </section>
 <section class="public-section">
     <div class="container">
         @if($activeSubscription)
             <div class="alert alert-success" role="status">
-                Paket aktif: <strong>{{ $activeSubscription->package->name }}</strong>
+                Paket aktif: <strong>{{ $activeSubscription->packageNameSnapshot() }}</strong>
                 @if($activeSubscription->expires_at)
                     sampai {{ \App\Support\Format::date($activeSubscription->expires_at) }}.
                 @else
@@ -25,6 +25,7 @@
                 <div class="col-md-6 col-xl-4">
                     <article class="pricing-card h-100 p-4 border rounded {{ $package->is_featured ? 'border-warning' : '' }}">
                         <h2 class="h4">{{ $package->name }}</h2>
+                        @if($package->description)<p>{{ $package->description }}</p>@endif
                         <p class="h3">{{ \App\Support\Format::rupiah($package->current_price) }}</p>
                         @if($package->duration_days)
                             <p>{{ $package->duration_days }} hari aktif</p>
@@ -39,7 +40,13 @@
                         </ul>
                         @auth
                             @if($activeSubscription)
-                                <button class="btn btn-outline-secondary w-100" disabled>Paket sudah aktif</button>
+                                @if($activeSubscription->package_id === $package->id && $activeSubscription->expires_at)
+                                    <a class="btn btn-gold w-100" href="{{ route('purchase.package.checkout', $package->slug) }}">Perpanjang Paket</a>
+                                @else
+                                    <button class="btn btn-outline-secondary w-100" disabled>Paket sudah aktif</button>
+                                @endif
+                            @elseif($package->current_price < 1)
+                                <button class="btn btn-outline-secondary w-100" disabled>Paket gratis</button>
                             @else
                                 <a class="btn btn-gold w-100" href="{{ route('purchase.package.checkout', $package->slug) }}">Pilih Paket</a>
                             @endif

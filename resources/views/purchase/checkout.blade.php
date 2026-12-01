@@ -8,6 +8,7 @@
 @endphp
 <section class="purchase-section"><div class="container"><x-page-header eyebrow="Checkout" title="Selesaikan Pembelian" /><div class="checkout-layout">
 <form method="POST" action="{{ route('purchase.store') }}" class="checkout-main">@csrf
+    @if($errors->any())<div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     @if($isPackage)<input type="hidden" name="package_slug" value="{{ $package->slug }}">@else<input type="hidden" name="template_slug" value="{{ $template->slug }}">@endif
     <div class="checkout-card"><h2>Metode Pembayaran</h2>
         @forelse($enabledMethods as $index => $value)
@@ -23,7 +24,11 @@
     <button class="btn btn-gold" type="submit" @disabled(count($enabledMethods) === 0)>Buat Pesanan</button>
 </form>
 <aside class="order-summary"><h2>Ringkasan Pesanan</h2><div class="order-template"><div class="order-thumb">{{ $isPackage ? 'P' : 'A&K' }}</div><div><strong>{{ $product->name }}</strong><small>{{ $isPackage ? 'Paket Premium' : ($template->category?->name ?? 'Template Undangan') }}</small></div></div>
-    @if($isPackage)<ul class="small">@foreach($package->features as $feature)<li>{{ $feature->is_included ? '✓' : '—' }} {{ $feature->name }}</li>@endforeach<li>{{ $package->invitation_quota }} undangan, {{ $package->guest_quota }} tamu, {{ $package->gallery_quota }} foto</li></ul>@endif
+    @if($isPackage)
+        @if($package->description)<p>{{ $package->description }}</p>@endif
+        <p class="small">Durasi {{ $package->duration_days }} hari</p>
+        <ul class="small">@foreach($package->features as $feature)<li>{{ $feature->is_included ? '✓' : '—' }} {{ $feature->name }}</li>@endforeach<li>{{ $package->invitation_quota }} undangan, {{ $package->guest_quota }} tamu per undangan, {{ $package->gallery_quota }} foto per undangan</li></ul>
+    @endif
     <dl><div><dt>Subtotal</dt><dd>{{ \App\Support\Format::rupiah($price) }}</dd></div><div class="order-total"><dt>Total sebelum voucher</dt><dd>{{ \App\Support\Format::rupiah($price) }}</dd></div></dl>
 </aside></div></div></section>
 @endsection

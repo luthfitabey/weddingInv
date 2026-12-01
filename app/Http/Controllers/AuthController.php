@@ -221,9 +221,15 @@ class AuthController extends Controller
             ->get();
         $subscriptions = UserPackageSubscription::query()
             ->active()
-            ->with('package')
+            ->with(['package.features', 'order.items'])
             ->where('user_id', $user->id)
             ->latest('started_at')
+            ->get();
+        $subscriptionHistory = UserPackageSubscription::query()
+            ->with(['package.features', 'order.items', 'order.payment'])
+            ->where('user_id', $user->id)
+            ->latest('created_at')
+            ->limit(20)
             ->get();
         $orders = Order::query()
             ->with(['items', 'payment'])
@@ -236,6 +242,8 @@ class AuthController extends Controller
             'invitations' => $invitations,
             'templates' => $access->accessibleTemplates($user->id),
             'subscriptions' => $subscriptions,
+            'subscriptionHistory' => $subscriptionHistory,
+            'activeSubscription' => $subscriptions->first(),
             'orders' => $orders,
             'invitationCount' => $user->invitations()->count(),
             'guestCount' => $user->invitations()->withCount('guests')->get()->sum('guests_count'),

@@ -56,6 +56,7 @@ class PublicController extends Controller
     {
         $activeSubscription = auth()->check()
             ? UserPackageSubscription::query()->active()->with('package')
+                ->with('order.items')
                 ->where('user_id', auth()->id())->latest('started_at')->first()
             : null;
 

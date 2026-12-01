@@ -12,6 +12,7 @@ use App\Models\Payment;
 use App\Models\PaymentLog;
 use App\Models\Template;
 use App\Models\TemplateCategory;
+use App\Models\UserPackageSubscription;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Services\AccessService;
@@ -254,6 +255,10 @@ class AdminCommerceController extends Controller
                 ->where('status', 'reserved')
                 ->lockForUpdate()
                 ->update(['status' => 'released']);
+            UserPackageSubscription::query()
+                ->where('order_id', $order->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'cancelled']);
             $audit->record($request->user(), 'admin.payments.reject', Payment::class, $lockedPayment->id, [
                 'order_id' => $order->id,
             ], $request);
@@ -267,6 +272,7 @@ class AdminCommerceController extends Controller
         $attributes = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'slug' => ['required', 'string', 'max:150', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('packages', 'slug')->ignore($package)],
+            'description' => ['nullable', 'string', 'max:2000'],
             'price' => ['required', 'integer', 'min:0'],
             'invitation_quota' => ['required', 'integer', 'min:0'],
             'guest_quota' => ['required', 'integer', 'min:0'],

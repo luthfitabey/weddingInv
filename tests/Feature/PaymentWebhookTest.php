@@ -8,13 +8,18 @@ use App\Models\PackageFeature;
 use App\Models\Setting;
 use App\Models\Template;
 use App\Models\User;
+use App\Models\UserPackageSubscription;
+use App\Models\UserTemplateEntitlement;
 use App\Models\Voucher;
+use App\Services\AccessService;
 use App\Services\OrderService;
+use App\Services\PaymentMethodService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PaymentWebhookTest extends TestCase
@@ -155,12 +160,15 @@ class PaymentWebhookTest extends TestCase
         $response = $this->actingAs($user)->post(route('purchase.store'), [
             'template_slug' => $template->slug,
             'method' => 'va',
+            'price' => 1,
         ]);
 
         $order = Order::query()->firstOrFail();
         $payment = $order->payment()->firstOrFail();
         $response->assertRedirect('https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-test-token');
         $this->assertSame('snap-test-token', $payment->snap_token);
+        $this->assertSame(149000, $order->subtotal);
+        $this->assertSame(149000, $order->items()->firstOrFail()->unit_price);
         $this->assertSame('https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-test-token', $payment->snap_redirect_url);
         $this->assertArrayNotHasKey('snap_token', $payment->toArray());
 
@@ -199,6 +207,26 @@ class PaymentWebhookTest extends TestCase
         ])->assertRedirect(route('purchase.instruction', Order::query()->firstOrFail()));
 
         $this->assertNull(Order::query()->firstOrFail()->payment()->firstOrFail()->snap_redirect_url);
+    }
+
+    public function test_retry_rejects_a_midtrans_method_disabled_after_order_creation(): void
+    {
+        $this->enablePaymentMethods(['va']);
+        config(['services.midtrans.server_key' => 'test-server-key']);
+        $order = app(OrderService::class)->create(
+            User::factory()->create(['email_verified_at' => now()])->id,
+            Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true])->slug,
+            null,
+            'va'
+        );
+        $this->enablePaymentMethods(['qris']);
+        Http::preventStrayRequests();
+
+        $this->actingAs($order->user)->post(route('purchase.midtrans.retry', $order))
+            ->assertSessionHasErrors('payment');
+
+        Http::assertNothingSent();
+        $this->assertSame('pending', $order->fresh()->status->value);
     }
 
     public function test_disabled_payment_method_is_rejected_by_checkout(): void
@@ -275,6 +303,7 @@ class PaymentWebhookTest extends TestCase
             'is_included' => true,
         ]);
         $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole(Role::findOrCreate('user', 'web'));
         $this->actingAs($user)->get(route('purchase.package.checkout', $package->slug))
             ->assertOk()
             ->assertSee($package->name);
@@ -288,7 +317,14 @@ class PaymentWebhookTest extends TestCase
         $this->assertSame($package->id, $order->items()->firstOrFail()->package_id);
         $this->assertSame('package', $order->items()->firstOrFail()->product_type);
         $this->assertSame('Galeri foto', $order->items()->firstOrFail()->product_snapshot['features'][0]['name']);
-        $this->assertDatabaseCount('user_package_subscriptions', 0);
+        $this->assertSame(30, $order->items()->firstOrFail()->product_snapshot['duration_days']);
+        $this->assertDatabaseHas('user_package_subscriptions', [
+            'user_id' => $user->id,
+            'package_id' => $package->id,
+            'order_id' => $order->id,
+            'status' => 'pending',
+        ]);
+        $this->assertFalse(UserPackageSubscription::query()->active()->where('order_id', $order->id)->exists());
 
         $payload = $this->signedPayload($order);
         $this->postJson('/webhooks/midtrans', $payload)->assertOk();
@@ -299,9 +335,21 @@ class PaymentWebhookTest extends TestCase
             'user_id' => $user->id,
             'package_id' => $package->id,
             'order_id' => $order->id,
+            'status' => 'active',
         ]);
         $this->assertDatabaseCount('financial_journals', 1);
-        $this->get(route('public.pricing'))->assertOk()->assertSee('Paket sudah aktif');
+        $package->update([
+            'invitation_quota' => 0,
+            'guest_quota' => 0,
+            'gallery_quota' => 0,
+            'template_quota' => 0,
+        ]);
+        $package->features()->update(['name' => 'Updated feature']);
+        $this->get(route('public.pricing'))->assertOk()->assertSee('Perpanjang Paket');
+        $this->get(route('dashboard.user'))
+            ->assertOk()
+            ->assertSee('2 undangan, 100 tamu per undangan, 10 foto per undangan.')
+            ->assertSee('Galeri foto');
         $templates = Template::factory()->count(3)->create([
             'price' => 149000,
             'is_premium' => true,
@@ -318,8 +366,211 @@ class PaymentWebhookTest extends TestCase
             ->assertOk()
             ->assertSee('Galeri foto')
             ->assertSee('Signature');
+        $otherPackage = Package::query()->create([
+            'name' => 'Essential',
+            'slug' => 'essential',
+            'price' => 39000,
+            'invitation_quota' => 1,
+            'guest_quota' => 50,
+            'gallery_quota' => 5,
+            'template_quota' => 1,
+            'duration_days' => 30,
+            'is_active' => true,
+        ]);
         $this->expectException(ValidationException::class);
-        app(OrderService::class)->createPackage($user->id, $package->slug, null, 'va');
+        app(OrderService::class)->createPackage($user->id, $otherPackage->slug, null, 'va');
+    }
+
+    public function test_same_package_renewal_starts_after_current_period_and_is_idempotent(): void
+    {
+        $this->freezeTime();
+        config(['services.midtrans.server_key' => 'test-server-key']);
+        $package = Package::query()->create([
+            'name' => 'Essential',
+            'slug' => 'essential',
+            'price' => 39000,
+            'invitation_quota' => 1,
+            'guest_quota' => 50,
+            'gallery_quota' => 5,
+            'template_quota' => 1,
+            'duration_days' => 30,
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create();
+        $service = app(OrderService::class);
+        $firstOrder = $service->createPackage($user->id, $package->slug);
+        $this->postJson('/webhooks/midtrans', $this->signedPayload($firstOrder))->assertOk();
+        $firstSubscription = UserPackageSubscription::query()->where('order_id', $firstOrder->id)->firstOrFail();
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
+        app(AccessService::class)->claimTemplate($user->id, $template);
+
+        $renewalOrder = $service->createPackage($user->id, $package->slug);
+        $this->postJson('/webhooks/midtrans', $this->signedPayload($renewalOrder))->assertOk();
+        $this->postJson('/webhooks/midtrans', $this->signedPayload($renewalOrder))->assertOk();
+        $renewal = UserPackageSubscription::query()->where('order_id', $renewalOrder->id)->firstOrFail();
+
+        $this->assertSame('active', $renewal->status);
+        $this->assertSame($firstSubscription->id, $renewal->renewed_from_id);
+        $this->assertTrue($renewal->started_at->equalTo($firstSubscription->expires_at));
+        $this->assertTrue($renewal->expires_at->equalTo($firstSubscription->expires_at->copy()->addDays(30)));
+        $this->assertTrue(app(AccessService::class)->hasTemplateAccess($user->id, $template));
+        $this->assertTrue(
+            UserTemplateEntitlement::query()
+                ->where('user_id', $user->id)
+                ->where('template_id', $template->id)
+                ->where('source', 'package')
+                ->firstOrFail()
+                ->expires_at
+                ->equalTo($renewal->expires_at)
+        );
+        $this->assertDatabaseCount('user_package_subscriptions', 2);
+        $this->assertDatabaseCount('financial_journals', 2);
+    }
+
+    public function test_individual_template_access_remains_after_package_subscription_expires(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+        $template = Template::factory()->create([
+            'price' => 149000,
+            'is_active' => true,
+            'is_premium' => true,
+        ]);
+        $order = app(OrderService::class)->create($user->id, $template->slug);
+        $this->postJson('/webhooks/midtrans', $this->signedPayload($order))->assertOk();
+
+        $package = Package::query()->create([
+            'name' => 'Essential',
+            'slug' => 'essential',
+            'price' => 39000,
+            'duration_days' => 30,
+        ]);
+        UserPackageSubscription::query()->create([
+            'user_id' => $user->id,
+            'package_id' => $package->id,
+            'started_at' => now()->subDays(31),
+            'expires_at' => now()->subDay(),
+            'status' => 'expired',
+        ]);
+
+        $this->assertTrue(app(AccessService::class)->hasTemplateAccess($user->id, $template));
+        $this->assertFalse(UserPackageSubscription::query()->active()->where('user_id', $user->id)->exists());
+    }
+
+    public function test_empty_payment_configuration_disables_checkout_choices_and_backend_submission(): void
+    {
+        $this->enablePaymentMethods([]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user)->get(route('purchase.checkout', $template->slug))
+            ->assertOk()
+            ->assertSee('Belum ada metode pembayaran aktif.')
+            ->assertDontSee('type="radio"');
+        $this->actingAs($user)->post(route('purchase.store'), [
+            'template_slug' => $template->slug,
+            'method' => 'manual',
+        ])->assertSessionHasErrors('method');
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_expiration_command_marks_subscriptions_without_deleting_history(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+        $package = Package::query()->create([
+            'name' => 'Essential',
+            'slug' => 'essential',
+            'price' => 39000,
+            'duration_days' => 30,
+        ]);
+        $subscription = UserPackageSubscription::query()->create([
+            'user_id' => $user->id,
+            'package_id' => $package->id,
+            'started_at' => now()->subDays(31),
+            'expires_at' => now()->subDay(),
+            'status' => 'active',
+        ]);
+        $pendingOrder = app(OrderService::class)->createPackage($user->id, $package->slug);
+        $pendingOrder->update(['expires_at' => now()->subMinute()]);
+
+        $this->artisan('subscriptions:expire')->assertExitCode(0);
+
+        $this->assertSame('expired', $subscription->fresh()->status);
+        $this->assertSame(
+            'expired',
+            UserPackageSubscription::query()->where('order_id', $pendingOrder->id)->value('status')
+        );
+        $this->assertDatabaseHas('user_package_subscriptions', ['id' => $subscription->id]);
+        $this->assertDatabaseHas('user_package_subscriptions', ['order_id' => $pendingOrder->id]);
+        $this->assertFalse(UserPackageSubscription::query()->active()->whereKey($subscription->id)->exists());
+    }
+
+    public function test_failed_package_payment_cancels_pending_subscription_without_access_or_revenue(): void
+    {
+        $package = Package::query()->create([
+            'name' => 'Essential',
+            'slug' => 'essential',
+            'price' => 39000,
+            'duration_days' => 30,
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create();
+        $order = app(OrderService::class)->createPackage($user->id, $package->slug);
+        $payload = $this->signedPayload($order, ['transaction_status' => 'deny']);
+
+        $this->postJson('/webhooks/midtrans', $payload)->assertOk();
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'failed']);
+        $this->assertDatabaseHas('user_package_subscriptions', [
+            'order_id' => $order->id,
+            'status' => 'cancelled',
+        ]);
+        $this->assertFalse(UserPackageSubscription::query()->active()->where('order_id', $order->id)->exists());
+        $this->assertDatabaseCount('financial_journals', 0);
+    }
+
+    public function test_inactive_package_cannot_be_purchased(): void
+    {
+        $this->enablePaymentMethods(['va']);
+        config(['services.midtrans.server_key' => 'test-server-key']);
+        $package = Package::query()->create([
+            'name' => 'Archived',
+            'slug' => 'archived',
+            'price' => 39000,
+            'duration_days' => 30,
+            'is_active' => false,
+        ]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user)->post(route('purchase.store'), [
+            'package_slug' => $package->slug,
+            'method' => 'va',
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('user_package_subscriptions', 0);
+    }
+
+    public function test_midtrans_methods_are_hidden_without_server_credentials_but_manual_remains_available(): void
+    {
+        $this->enablePaymentMethods(['qris', 'va', 'manual']);
+        config(['services.midtrans.server_key' => '']);
+
+        $this->assertSame(['manual'], app(PaymentMethodService::class)->enabledMethods());
+
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $this->actingAs($user)->get(route('purchase.checkout', $template->slug))
+            ->assertOk()
+            ->assertSee('Transfer Manual')
+            ->assertDontSee('QRIS')
+            ->assertDontSee('Virtual Account');
+        $this->actingAs($user)->post(route('purchase.store'), [
+            'template_slug' => $template->slug,
+            'method' => 'qris',
+        ])->assertSessionHasErrors('method');
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public function test_expired_order_is_not_activated_by_late_success_callback(): void

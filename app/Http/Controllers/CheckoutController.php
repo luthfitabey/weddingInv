@@ -79,8 +79,11 @@ class CheckoutController extends Controller
         return redirect()->away($payment->snap_redirect_url);
     }
 
-    public function retryMidtrans(Order $order, MidtransSnapService $midtrans): RedirectResponse
-    {
+    public function retryMidtrans(
+        Order $order,
+        MidtransSnapService $midtrans,
+        PaymentMethodService $paymentMethods,
+    ): RedirectResponse {
         abort_unless(auth()->id() === $order->user_id, 403);
         abort_unless(
             $order->status === OrderStatus::Pending
@@ -88,6 +91,11 @@ class CheckoutController extends Controller
             && (! $order->expires_at || $order->expires_at->gt(now())),
             404
         );
+        if (! in_array($order->payment?->method, $paymentMethods->enabledMethods(), true)) {
+            throw ValidationException::withMessages([
+                'payment' => 'Metode pembayaran pesanan ini sudah tidak tersedia.',
+            ]);
+        }
 
         try {
             $payment = $midtrans->createTransaction($order);

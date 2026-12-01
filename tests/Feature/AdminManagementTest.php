@@ -18,6 +18,7 @@ use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Services\OrderService;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -176,6 +177,13 @@ class AdminManagementTest extends TestCase
         $this->actingAs($admin)->delete(route('admin.vouchers.destroy', $voucher))->assertRedirect();
         $this->assertDatabaseHas('vouchers', ['id' => $voucher->id, 'is_active' => false]);
         $this->assertDatabaseHas('voucher_redemptions', ['order_id' => $order->id, 'voucher_id' => $voucher->id]);
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'voucher_id' => $voucher->id]);
+        try {
+            $voucher->delete();
+            $this->fail('A voucher with redemption history must be protected by its foreign key.');
+        } catch (QueryException) {
+            $this->assertDatabaseHas('voucher_redemptions', ['order_id' => $order->id, 'voucher_id' => $voucher->id]);
+        }
 
         $unusedVoucher = Voucher::factory()->create();
         $this->delete(route('admin.vouchers.destroy', $unusedVoucher))->assertRedirect();

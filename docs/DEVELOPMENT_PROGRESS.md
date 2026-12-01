@@ -192,8 +192,8 @@
 
 ### Validasi
 
-- Feature tests terarah: `php artisan test --filter='PublicCmsTest|AdminManagementTest'` — 20 test lulus, 136 assertion.
-- Suite penuh pada SQLite in-memory (`phpunit.xml`): `php artisan test` — 89 test lulus, 649 assertion, tanpa failure; runner melaporkan satu test risky.
+- Feature tests terarah: `php artisan test --filter='PublicCmsTest|AdminManagementTest'` — 20 test lulus, 140 assertion.
+- Suite penuh pada SQLite in-memory (`phpunit.xml`): `php artisan test` — 89 test lulus, 653 assertion, tanpa failure; runner melaporkan satu test risky.
 - `php artisan view:cache` berhasil dan compiled views dibersihkan sesudahnya.
 - Test hanya memigrasikan database SQLite in-memory. Database development tidak dimigrasikan atau dihapus.
 

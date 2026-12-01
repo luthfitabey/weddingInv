@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Package;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Models\Template;
@@ -178,6 +179,8 @@ class PublicCmsTest extends TestCase
         $template = Template::factory()->create([
             'registry_key' => array_key_first(config('invitation_templates')),
             'slug' => 'launch-template',
+            'price' => 149000,
+            'is_premium' => true,
         ]);
         $checkoutUrl = route('purchase.checkout', $template->slug);
         $previewUrl = route('public.template.preview', $template->registry_key);
@@ -221,12 +224,20 @@ class PublicCmsTest extends TestCase
         $this->get('/contact')->assertOk()->assertSee('Informasi kontak belum tersedia.');
     }
 
-    public function test_pricing_page_does_not_advertise_an_unavailable_package_checkout(): void
+    public function test_pricing_page_links_to_real_package_checkout(): void
     {
-        $this->get('/pricing')
+        $package = Package::query()->create([
+            'name' => 'Signature',
+            'slug' => 'signature-pricing',
+            'price' => 79000,
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user)->get('/pricing')
             ->assertOk()
-            ->assertSee('Paket belum dapat dibeli secara online.')
-            ->assertSee(route('public.templates'), false)
-            ->assertDontSee('/checkout/package/');
+            ->assertSee('Pilih Paket')
+            ->assertSee(route('purchase.package.checkout', $package->slug), false)
+            ->assertDontSee('Paket belum dapat dibeli secara online.');
     }
 }

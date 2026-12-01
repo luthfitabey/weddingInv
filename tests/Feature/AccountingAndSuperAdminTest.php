@@ -181,7 +181,7 @@ class AccountingAndSuperAdminTest extends TestCase
     public function test_manual_payment_verification_posts_revenue_once_to_the_ledger(): void
     {
         Storage::fake('local');
-        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
         $owner = $this->user();
         $order = app(OrderService::class)->create($owner->id, $template->slug, null, 'manual');
         $payment = $order->payment()->firstOrFail();
@@ -382,7 +382,7 @@ class AccountingAndSuperAdminTest extends TestCase
      */
     private function unsettledOrder(): array
     {
-        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
         $order = app(OrderService::class)->create($this->user()->id, $template->slug);
 
         return [$order, $order->payment()->firstOrFail()];

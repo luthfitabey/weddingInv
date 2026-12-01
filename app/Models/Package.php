@@ -39,6 +39,11 @@ class Package extends Model
         return $this->hasMany(PackageFeature::class)->orderBy('sort_order');
     }
 
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(UserPackageSubscription::class);
+    }
+
     protected function currentPrice(): Attribute
     {
         return Attribute::get(function (): int {

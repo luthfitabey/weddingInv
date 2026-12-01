@@ -16,6 +16,7 @@ class Order extends Model
     protected $fillable = [
         'user_id', 'invoice_number', 'gateway_order_id', 'status', 'subtotal',
         'discount', 'total', 'voucher_id', 'paid_at', 'expires_at',
+        'voucher_code_snapshot',
     ];
 
     protected function casts(): array
@@ -53,6 +54,11 @@ class Order extends Model
     public function payment(): HasOne
     {
         return $this->hasOne(Payment::class)->latestOfMany();
+    }
+
+    public function packageSubscription(): HasOne
+    {
+        return $this->hasOne(UserPackageSubscription::class);
     }
 
     public function statusHistories(): HasMany

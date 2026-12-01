@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
-    protected $fillable = ['order_id', 'template_id', 'name', 'unit_price', 'quantity', 'product_type', 'product_snapshot'];
+    protected $fillable = ['order_id', 'template_id', 'package_id', 'name', 'unit_price', 'quantity', 'product_type', 'product_snapshot'];
 
     protected function casts(): array
     {
@@ -22,5 +22,10 @@ class OrderItem extends Model
     public function template(): BelongsTo
     {
         return $this->belongsTo(Template::class);
+    }
+
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(Package::class);
     }
 }

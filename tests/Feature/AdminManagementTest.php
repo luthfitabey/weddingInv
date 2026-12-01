@@ -132,7 +132,7 @@ class AdminManagementTest extends TestCase
     {
         $admin = $this->admin();
         $category = TemplateCategory::factory()->create();
-        $template = Template::factory()->create(['category_id' => $category->id, 'price' => 149000]);
+        $template = Template::factory()->create(['category_id' => $category->id, 'price' => 149000, 'is_premium' => true]);
 
         $this->actingAs($admin)->post(route('admin.packages.store'), [
             'name' => 'Paket Basic', 'slug' => 'paket-basic', 'price' => 99000,
@@ -194,7 +194,7 @@ class AdminManagementTest extends TestCase
     {
         Storage::fake('local');
         $user = $this->user();
-        $template = Template::factory()->create(['price' => 149000]);
+        $template = Template::factory()->create(['price' => 149000, 'is_premium' => true]);
         $order = app(OrderService::class)->create($user->id, $template->slug, null, 'manual');
         $payment = $order->payment()->firstOrFail();
         $this->actingAs($user)->post(route('purchase.manual.upload', $order), [

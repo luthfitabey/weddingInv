@@ -143,7 +143,7 @@ class AdminCmsController extends Controller
 
         return view('admin.settings.index', [
             'settings' => $settings,
-            'enabledMethods' => is_array($methods) ? $methods : ['qris', 'va', 'ewallet', 'manual'],
+            'enabledMethods' => is_array($methods) ? $methods : [],
             'midtransConfigured' => (string) config('services.midtrans.server_key') !== '',
         ]);
     }
@@ -162,7 +162,7 @@ class AdminCmsController extends Controller
             'mail_from_address' => ['required', 'email', 'max:255'],
             'seo_title' => ['nullable', 'string', 'max:160'],
             'seo_description' => ['nullable', 'string', 'max:500'],
-            'payment_methods' => ['required', 'array', 'min:1'],
+            'payment_methods' => ['nullable', 'array', 'max:4'],
             'payment_methods.*' => ['required', Rule::in(['qris', 'va', 'ewallet', 'manual']), 'distinct'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'favicon' => ['nullable', 'image', 'mimes:png', 'max:1024'],
@@ -179,7 +179,7 @@ class AdminCmsController extends Controller
             'mail.from_address' => $attributes['mail_from_address'],
             'seo.default_title' => $attributes['seo_title'] ?? '',
             'seo.default_description' => $attributes['seo_description'] ?? '',
-            'payment.enabled_methods' => json_encode(array_values($attributes['payment_methods']), JSON_THROW_ON_ERROR),
+            'payment.enabled_methods' => json_encode(array_values($attributes['payment_methods'] ?? []), JSON_THROW_ON_ERROR),
         ];
 
         foreach (['logo' => 'brand.logo_path', 'favicon' => 'brand.favicon_path'] as $fileField => $settingKey) {

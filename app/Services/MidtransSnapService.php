@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Http\Client\ConnectionException;
@@ -16,6 +17,10 @@ class MidtransSnapService
      */
     public function createTransaction(Order $order): Payment
     {
+        if ($order->status !== OrderStatus::Pending || ($order->expires_at && $order->expires_at->lte(now()))) {
+            throw ValidationException::withMessages(['payment' => 'Pesanan ini tidak lagi dapat dibayar.']);
+        }
+
         $payment = $order->payment()->firstOrFail();
         if ($payment->method === 'manual') {
             throw ValidationException::withMessages(['payment' => 'Pesanan ini menggunakan pembayaran manual.']);

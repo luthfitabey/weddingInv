@@ -66,8 +66,11 @@ class AdminCommerceController extends Controller
 
     public function destroyPackage(Package $package): RedirectResponse
     {
-        if (DB::table('user_package_subscriptions')->where('package_id', $package->id)->exists()) {
-            throw ValidationException::withMessages(['package' => 'Paket yang sudah digunakan tidak dapat dihapus. Nonaktifkan paket agar riwayat tetap utuh.']);
+        if (
+            DB::table('user_package_subscriptions')->where('package_id', $package->id)->exists()
+            || DB::table('order_items')->where('package_id', $package->id)->exists()
+        ) {
+            throw ValidationException::withMessages(['package' => 'Paket yang sudah digunakan atau dipesan tidak dapat dihapus. Nonaktifkan paket agar riwayat tetap utuh.']);
         }
 
         $package->delete();
@@ -129,6 +132,7 @@ class AdminCommerceController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(array_column(OrderStatus::cases(), 'value'))],
+            'product_type' => ['nullable', Rule::in(['template', 'package'])],
             'method' => ['nullable', 'string', 'max:50'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
@@ -147,6 +151,16 @@ class AdminCommerceController extends Controller
     {
         return view('admin.transactions.show', [
             'order' => $order->load(['user', 'items.template', 'payments.logs', 'statusHistories.actor', 'voucher']),
+        ]);
+    }
+
+    public function invoice(Order $order): View
+    {
+        $order->load(['user', 'items.template', 'items.package', 'payment']);
+
+        return view('purchase.invoice', [
+            'order' => $order,
+            'subscription' => $order->packageSubscription,
         ]);
     }
 
@@ -344,6 +358,7 @@ class AdminCommerceController extends Controller
                 ->orWhereHas('user', fn ($user) => $user->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%'));
         }))
             ->when($filters['status'] ?? null, fn ($builder, $status) => $builder->where('status', $status))
+            ->when($filters['product_type'] ?? null, fn ($builder, $type) => $builder->whereHas('items', fn ($item) => $item->where('product_type', $type)))
             ->when($filters['method'] ?? null, fn ($builder, $method) => $builder->whereHas('payments', fn ($payment) => $payment->where('method', $method)))
             ->when($filters['from'] ?? null, fn ($builder, $from) => $builder->whereDate('created_at', '>=', $from))
             ->when($filters['to'] ?? null, fn ($builder, $to) => $builder->whereDate('created_at', '<=', $to));
@@ -355,6 +370,7 @@ class AdminCommerceController extends Controller
             $payment->method !== 'manual'
             || $payment->status !== PaymentStatus::PendingVerification
             || $order->status !== OrderStatus::Pending
+            || ($order->expires_at && $order->expires_at->lte(now()))
             || ! $payment->proof_path
             || ! Storage::disk('local')->exists($payment->proof_path)
         ) {

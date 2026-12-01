@@ -1,12 +1,74 @@
 @extends('layouts.public')
-@section('title','Paket dan Harga')
-@section('meta_description','Bandingkan paket undangan digital dan pilih fitur yang sesuai.')
+@section('title', 'Paket dan Harga')
+@section('meta_description', 'Bandingkan paket undangan digital dan pilih fitur yang sesuai.')
 @section('content')
-<section class="catalog-header"><div class="container"><x-page-header eyebrow="Harga" title="Paket sederhana, fitur lengkap" subtitle="Satu pembayaran untuk undangan digital yang siap dibagikan." /></div></section>
-<section class="public-section"><div class="container"><div class="pricing-table"><div class="pricing-row pricing-table-head"><div>Fitur</div>@foreach($packages as $package)<div class="{{ $package->is_featured?'featured':'' }}"><strong>{{ $package->name }}</strong><span>{{ \App\Support\Format::rupiah($package->current_price) }}</span>@if($package->current_price < $package->price)<del>{{ \App\Support\Format::rupiah($package->price) }}</del>@endif</div>@endforeach</div><div class="pricing-row"><div>Kuota Undangan</div>@foreach($packages as $package)<div>{{ $package->invitation_quota }}</div>@endforeach</div><div class="pricing-row"><div>Kuota Tamu</div>@foreach($packages as $package)<div>{{ $package->guest_quota }}</div>@endforeach</div><div class="pricing-row"><div>Kuota Galeri</div>@foreach($packages as $package)<div>{{ $package->gallery_quota }}</div>@endforeach</div>@foreach($packages->flatMap->features->groupBy('name') as $featureName => $values)<div class="pricing-row"><div>{{ $featureName }}</div>@foreach($packages as $package)<div>{{ $package->features->firstWhere('name',$featureName)?->is_included?'✓':'—' }}</div>@endforeach</div>@endforeach</div>
-    <div class="alert alert-info mt-4" role="status">
-        <strong>Paket belum dapat dibeli secara online.</strong> Untuk pembelian yang tersedia saat ini, silakan pilih template dari katalog.
-        <a class="btn btn-outline-gold btn-sm ms-2" href="{{ route('public.templates') }}">Lihat katalog template</a>
+<section class="catalog-header">
+    <div class="container">
+        <x-page-header eyebrow="Harga" title="Paket sederhana, fitur lengkap" subtitle="Satu pembayaran untuk undangan digital yang siap dibagikan." />
     </div>
-    <div class="accordion mt-5" id="pricingFaq">@forelse($faqs as $index=>$faq)<div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button {{ $index?'collapsed':'' }}" data-bs-toggle="collapse" data-bs-target="#pricingFaq{{ $index }}">{{ $faq->question }}</button></h2><div id="pricingFaq{{ $index }}" class="accordion-collapse collapse {{ $index?'':'show' }}" data-bs-parent="#pricingFaq"><div class="accordion-body">{{ $faq->answer }}</div></div></div>@empty<x-empty-state title="Belum ada FAQ" />@endforelse</div></div></section>
+</section>
+<section class="public-section">
+    <div class="container">
+        @if($activeSubscription)
+            <div class="alert alert-success" role="status">
+                Paket aktif: <strong>{{ $activeSubscription->package->name }}</strong>
+                @if($activeSubscription->expires_at)
+                    sampai {{ \App\Support\Format::date($activeSubscription->expires_at) }}.
+                @else
+                    tanpa batas waktu.
+                @endif
+            </div>
+        @endif
+
+        <div class="row g-4 mb-4">
+            @forelse($packages as $package)
+                <div class="col-md-6 col-xl-4">
+                    <article class="pricing-card h-100 p-4 border rounded {{ $package->is_featured ? 'border-warning' : '' }}">
+                        <h2 class="h4">{{ $package->name }}</h2>
+                        <p class="h3">{{ \App\Support\Format::rupiah($package->current_price) }}</p>
+                        @if($package->duration_days)
+                            <p>{{ $package->duration_days }} hari aktif</p>
+                        @else
+                            <p>Masa aktif tanpa batas waktu</p>
+                        @endif
+                        <ul>
+                            @foreach($package->features as $feature)
+                                <li>{{ $feature->is_included ? 'Termasuk' : 'Tidak termasuk' }}: {{ $feature->name }}</li>
+                            @endforeach
+                            <li>{{ $package->invitation_quota }} undangan, {{ $package->guest_quota }} tamu, {{ $package->gallery_quota }} foto</li>
+                        </ul>
+                        @auth
+                            @if($activeSubscription)
+                                <button class="btn btn-outline-secondary w-100" disabled>Paket sudah aktif</button>
+                            @else
+                                <a class="btn btn-gold w-100" href="{{ route('purchase.package.checkout', $package->slug) }}">Pilih Paket</a>
+                            @endif
+                        @else
+                            <a class="btn btn-gold w-100" href="{{ route('login') }}">Masuk untuk Memilih Paket</a>
+                        @endauth
+                    </article>
+                </div>
+            @empty
+                <div class="col-12"><x-empty-state title="Belum ada paket aktif" /></div>
+            @endforelse
+        </div>
+
+        <div class="accordion mt-5" id="pricingFaq">
+            @forelse($faqs as $index => $faq)
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button {{ $index ? 'collapsed' : '' }}" data-bs-toggle="collapse" data-bs-target="#pricingFaq{{ $index }}">
+                            {{ $faq->question }}
+                        </button>
+                    </h2>
+                    <div id="pricingFaq{{ $index }}" class="accordion-collapse collapse {{ $index ? '' : 'show' }}" data-bs-parent="#pricingFaq">
+                        <div class="accordion-body">{{ $faq->answer }}</div>
+                    </div>
+                </div>
+            @empty
+                <x-empty-state title="Belum ada FAQ" />
+            @endforelse
+        </div>
+    </div>
+</section>
 @endsection

@@ -64,11 +64,6 @@ class PaymentWebhookService
                 return;
             }
 
-            $isFailureStatus = in_array($transactionStatus, ['deny', 'cancel', 'failure', 'expire'], true);
-            if ($isFailureStatus && $order->status === OrderStatus::Paid) {
-                return;
-            }
-
             $safePayload = array_intersect_key($payload, array_flip([
                 'order_id', 'status_code', 'gross_amount', 'transaction_status',
                 'transaction_id', 'payment_type', 'transaction_time', 'fraud_status',
@@ -80,10 +75,26 @@ class PaymentWebhookService
                 'payload' => $safePayload,
             ]);
 
+            if ($order->status !== OrderStatus::Pending) {
+                return;
+            }
+
             $isSuccessfulStatus = $transactionStatus === 'settlement'
                 || ($transactionStatus === 'capture' && $fraudStatus === 'accept');
             if ($isSuccessfulStatus) {
-                if ($order->status === OrderStatus::Paid) {
+                if ($order->expires_at && $order->expires_at->lte(now())) {
+                    $previousStatus = $order->status->value;
+                    $order->update(['status' => OrderStatus::Expired]);
+                    $payment->update(['status' => PaymentStatus::Expired]);
+                    OrderStatusHistory::query()->create([
+                        'order_id' => $order->id,
+                        'previous_status' => $previousStatus,
+                        'new_status' => OrderStatus::Expired->value,
+                        'source' => 'midtrans',
+                        'note' => 'Pembayaran berhasil diterima setelah masa berlaku order berakhir; entitlement tidak diberikan.',
+                    ]);
+                    $this->releaseVoucher($order->id);
+
                     return;
                 }
                 $previousStatus = $order->status->value;
@@ -108,9 +119,6 @@ class PaymentWebhookService
                 $this->redeemVoucher($order->id);
                 $this->access->activatePaidOrder($order);
             } elseif (in_array($transactionStatus, ['deny', 'cancel', 'failure'], true)) {
-                if ($order->status === OrderStatus::Paid) {
-                    return;
-                }
                 $previousStatus = $order->status->value;
                 $order->update(['status' => OrderStatus::Failed]);
                 $payment->update(['status' => PaymentStatus::Failed]);
@@ -123,9 +131,6 @@ class PaymentWebhookService
                 ]);
                 $this->releaseVoucher($order->id);
             } elseif ($transactionStatus === 'expire') {
-                if ($order->status === OrderStatus::Paid) {
-                    return;
-                }
                 $previousStatus = $order->status->value;
                 $order->update(['status' => OrderStatus::Expired]);
                 $payment->update(['status' => PaymentStatus::Expired]);

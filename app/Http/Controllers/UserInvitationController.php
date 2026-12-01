@@ -5,14 +5,19 @@ namespace App\Http\Controllers;
 use App\Enums\InvitationStatus;
 use App\Http\Requests\InvitationTabRequest;
 use App\Models\Invitation;
-use App\Models\UserTemplateAccess;
+use App\Models\Template;
+use App\Models\User;
+use App\Models\UserPackageSubscription;
+use App\Services\AccessService;
 use App\Services\InvitationRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class UserInvitationController extends Controller
@@ -31,31 +36,52 @@ class UserInvitationController extends Controller
         return view('mockup.user.invitations', ['invitations' => $invitations]);
     }
 
-    public function create(): RedirectResponse
+    public function create(Request $request, AccessService $access): RedirectResponse
     {
-        $access = UserTemplateAccess::query()->with('template')
-            ->where('user_id', auth()->id())
-            ->first();
-        abort_unless($access, 403);
-
-        $base = Str::slug($access->template->name.'-undangan');
-        $slug = $base;
-        $counter = 1;
-        while (Invitation::where('slug', $slug)->exists()) {
-            $slug = $base.'-'.$counter++;
-        }
-
-        $invitation = Invitation::create([
-            'user_id' => auth()->id(),
-            'template_id' => $access->template_id,
-            'title' => $access->template->name,
-            'slug' => $slug,
-            'event_type' => 'Wedding',
-            'status' => InvitationStatus::Draft,
-            'guest_name' => 'Nama Tamu',
+        $attributes = $request->validate([
+            'template_id' => ['nullable', 'integer', 'exists:templates,id'],
         ]);
+        $userId = (int) $request->user()->id;
+        $template = isset($attributes['template_id'])
+            ? Template::query()->where('is_active', true)->findOrFail($attributes['template_id'])
+            : $access->accessibleTemplates($userId)->first();
+        abort_unless($template, 403);
 
-        return redirect()->route('invitation.editor', $invitation);
+        return DB::transaction(function () use ($request, $access, $template, $userId): RedirectResponse {
+            User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+            $access->claimTemplate($userId, $template);
+
+            $activeSubscription = UserPackageSubscription::query()
+                ->active()
+                ->where('user_id', $userId)
+                ->with('package')
+                ->lockForUpdate()
+                ->first();
+            if ($activeSubscription && $request->user()->invitations()->count() >= (int) $activeSubscription->package->invitation_quota) {
+                throw ValidationException::withMessages([
+                    'invitation' => 'Kuota undangan paket aktif Anda telah habis.',
+                ]);
+            }
+
+            $base = Str::slug($template->name.'-undangan');
+            $slug = $base;
+            $counter = 1;
+            while (Invitation::where('slug', $slug)->exists()) {
+                $slug = $base.'-'.$counter++;
+            }
+
+            $invitation = Invitation::create([
+                'user_id' => $userId,
+                'template_id' => $template->id,
+                'title' => $template->name,
+                'slug' => $slug,
+                'event_type' => 'Wedding',
+                'status' => InvitationStatus::Draft,
+                'guest_name' => 'Nama Tamu',
+            ]);
+
+            return redirect()->route('invitation.editor', $invitation);
+        });
     }
 
     public function editor(Invitation $invitation): View

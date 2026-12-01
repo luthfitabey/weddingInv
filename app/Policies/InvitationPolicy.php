@@ -4,7 +4,7 @@ namespace App\Policies;
 
 use App\Models\Invitation;
 use App\Models\User;
-use App\Models\UserTemplateAccess;
+use App\Services\AccessService;
 
 class InvitationPolicy
 {
@@ -26,10 +26,7 @@ class InvitationPolicy
     public function publish(User $user, Invitation $invitation): bool
     {
         return $invitation->user_id === $user->id
-            && UserTemplateAccess::query()
-                ->where('user_id', $user->id)
-                ->where('template_id', $invitation->template_id)
-                ->exists();
+            && app(AccessService::class)->hasTemplateAccess($user->id, $invitation->template);
     }
 
     public function create(User $user): bool

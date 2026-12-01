@@ -5,7 +5,7 @@
 @if($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 <div class="row">
     <div class="col-lg-7">
-        <div class="card"><div class="card-header"><h3 class="card-title">Order {{ $order->invoice_number }}</h3></div><div class="card-body">
+        <div class="card"><div class="card-header"><h3 class="card-title">Order {{ $order->invoice_number }}</h3><a class="btn btn-sm btn-outline-admin float-right" href="{{ route('admin.transactions.invoice', $order) }}">Lihat Invoice</a></div><div class="card-body">
             <dl class="row"><dt class="col-sm-4">Gateway Order ID</dt><dd class="col-sm-8">{{ $order->gateway_order_id }}</dd><dt class="col-sm-4">Pelanggan</dt><dd class="col-sm-8">{{ $order->user?->name }} ({{ $order->user?->email }})</dd><dt class="col-sm-4">Status</dt><dd class="col-sm-8">{{ $order->status->value }}</dd><dt class="col-sm-4">Dibuat</dt><dd class="col-sm-8">{{ $order->created_at->format('d M Y H:i:s') }}</dd><dt class="col-sm-4">Dibayar</dt><dd class="col-sm-8">{{ $order->paid_at?->format('d M Y H:i:s') ?? '-' }}</dd></dl>
             <table class="table"><thead><tr><th>Produk snapshot</th><th>Harga</th><th>Qty</th><th>Total</th></tr></thead><tbody>
                 @foreach($order->items as $item)<tr><td>{{ $item->name }}<br><small>{{ $item->product_type }} · {{ $item->product_snapshot['slug'] ?? '' }}</small></td><td>{{ \App\Support\Format::rupiah($item->unit_price) }}</td><td>{{ $item->quantity }}</td><td>{{ \App\Support\Format::rupiah($item->unit_price * $item->quantity) }}</td></tr>@endforeach

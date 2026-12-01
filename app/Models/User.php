@@ -38,4 +38,9 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(Invitation::class);
     }
+
+    public function packageSubscriptions(): HasMany
+    {
+        return $this->hasMany(UserPackageSubscription::class);
+    }
 }

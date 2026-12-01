@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
+use App\Models\Package;
+use App\Models\PackageFeature;
+use App\Models\Setting;
 use App\Models\Template;
 use App\Models\User;
 use App\Models\Voucher;
@@ -11,11 +14,20 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class PaymentWebhookTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function enablePaymentMethods(array $methods): void
+    {
+        Setting::query()->updateOrCreate(
+            ['key' => 'payment.enabled_methods'],
+            ['value' => json_encode($methods, JSON_THROW_ON_ERROR)]
+        );
+    }
 
     public function test_midtrans_configuration_is_exposed_at_expected_service_key(): void
     {
@@ -46,7 +58,7 @@ class PaymentWebhookTest extends TestCase
 
     public function test_valid_webhook_activates_access_once_on_duplicate_notification(): void
     {
-        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
         $user = User::factory()->create();
         $order = app(OrderService::class)->create($user->id, $template->slug);
 
@@ -101,7 +113,7 @@ class PaymentWebhookTest extends TestCase
 
     public function test_capture_requires_accepted_fraud_status_and_later_accept_notification_is_processed(): void
     {
-        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
         $user = User::factory()->create();
         $order = app(OrderService::class)->create($user->id, $template->slug);
         $challenge = $this->signedPayload($order, [
@@ -126,6 +138,7 @@ class PaymentWebhookTest extends TestCase
 
     public function test_checkout_creates_and_reuses_secure_snap_redirect(): void
     {
+        $this->enablePaymentMethods(['va']);
         Http::fake([
             'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
                 'token' => 'snap-test-token',
@@ -136,7 +149,7 @@ class PaymentWebhookTest extends TestCase
             'services.midtrans.server_key' => 'test-server-key',
             'services.midtrans.is_production' => false,
         ]);
-        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
         $user = User::factory()->create(['email_verified_at' => now(), 'whatsapp' => '+628123456789']);
 
         $response = $this->actingAs($user)->post(route('purchase.store'), [
@@ -166,6 +179,7 @@ class PaymentWebhookTest extends TestCase
 
     public function test_checkout_rejects_snap_redirect_urls_outside_midtrans(): void
     {
+        $this->enablePaymentMethods(['qris']);
         Http::fake([
             'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
                 'token' => 'snap-test-token',
@@ -176,7 +190,7 @@ class PaymentWebhookTest extends TestCase
             'services.midtrans.server_key' => 'test-server-key',
             'services.midtrans.is_production' => false,
         ]);
-        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
         $user = User::factory()->create(['email_verified_at' => now()]);
 
         $this->actingAs($user)->post(route('purchase.store'), [
@@ -185,6 +199,143 @@ class PaymentWebhookTest extends TestCase
         ])->assertRedirect(route('purchase.instruction', Order::query()->firstOrFail()));
 
         $this->assertNull(Order::query()->firstOrFail()->payment()->firstOrFail()->snap_redirect_url);
+    }
+
+    public function test_disabled_payment_method_is_rejected_by_checkout(): void
+    {
+        $this->enablePaymentMethods(['qris']);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user)->post(route('purchase.store'), [
+            'template_slug' => $template->slug,
+            'method' => 'va',
+        ])->assertSessionHasErrors('method');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_free_template_can_create_invitation_without_order_or_payment(): void
+    {
+        $this->enablePaymentMethods(['qris']);
+        $template = Template::factory()->create([
+            'price' => 0,
+            'is_premium' => false,
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        $this->actingAs($user)->post(route('purchase.store'), [
+            'template_slug' => $template->slug,
+            'method' => 'qris',
+        ])->assertSessionHasErrors('template_slug');
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->actingAs($user)->post(route('invitation.create'), [
+            'template_id' => $template->id,
+        ])->assertRedirect();
+        $this->actingAs($user)->post(route('invitation.create'), [
+            'template_id' => $template->id,
+        ])->assertRedirect();
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('user_template_entitlements', 1);
+        $this->assertDatabaseCount('invitations', 2);
+        $this->assertDatabaseCount('financial_journals', 0);
+    }
+
+    public function test_package_checkout_only_activates_once_after_verified_payment(): void
+    {
+        $this->enablePaymentMethods(['va']);
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-package-token',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-package-token',
+            ], 201),
+        ]);
+        config([
+            'services.midtrans.server_key' => 'test-server-key',
+            'services.midtrans.is_production' => false,
+        ]);
+        $package = Package::query()->create([
+            'name' => 'Signature',
+            'slug' => 'signature',
+            'price' => 79000,
+            'invitation_quota' => 2,
+            'guest_quota' => 100,
+            'gallery_quota' => 10,
+            'template_quota' => 2,
+            'duration_days' => 30,
+            'is_active' => true,
+        ]);
+        PackageFeature::query()->create([
+            'package_id' => $package->id,
+            'name' => 'Galeri foto',
+            'is_included' => true,
+        ]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $this->actingAs($user)->get(route('purchase.package.checkout', $package->slug))
+            ->assertOk()
+            ->assertSee($package->name);
+        $this->actingAs($user)->post(route('purchase.store'), [
+            'package_slug' => $package->slug,
+            'method' => 'va',
+        ])->assertRedirect('https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-package-token');
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame('pending', $order->status->value);
+        $this->assertSame($package->id, $order->items()->firstOrFail()->package_id);
+        $this->assertSame('package', $order->items()->firstOrFail()->product_type);
+        $this->assertSame('Galeri foto', $order->items()->firstOrFail()->product_snapshot['features'][0]['name']);
+        $this->assertDatabaseCount('user_package_subscriptions', 0);
+
+        $payload = $this->signedPayload($order);
+        $this->postJson('/webhooks/midtrans', $payload)->assertOk();
+        $this->postJson('/webhooks/midtrans', $payload)->assertOk();
+
+        $this->assertDatabaseCount('user_package_subscriptions', 1);
+        $this->assertDatabaseHas('user_package_subscriptions', [
+            'user_id' => $user->id,
+            'package_id' => $package->id,
+            'order_id' => $order->id,
+        ]);
+        $this->assertDatabaseCount('financial_journals', 1);
+        $this->get(route('public.pricing'))->assertOk()->assertSee('Paket sudah aktif');
+        $templates = Template::factory()->count(3)->create([
+            'price' => 149000,
+            'is_premium' => true,
+            'is_active' => true,
+        ]);
+        foreach ($templates->take(2) as $template) {
+            $this->post(route('invitation.create'), ['template_id' => $template->id])->assertRedirect();
+        }
+        $this->post(route('invitation.create'), ['template_id' => $templates[2]->id])
+            ->assertSessionHasErrors('template');
+        $this->assertDatabaseCount('invitations', 2);
+        $this->assertDatabaseCount('user_template_entitlements', 2);
+        $this->get(route('purchase.invoice', $order))
+            ->assertOk()
+            ->assertSee('Galeri foto')
+            ->assertSee('Signature');
+        $this->expectException(ValidationException::class);
+        app(OrderService::class)->createPackage($user->id, $package->slug, null, 'va');
+    }
+
+    public function test_expired_order_is_not_activated_by_late_success_callback(): void
+    {
+        $order = Order::factory()->create([
+            'status' => 'pending',
+            'expires_at' => now()->subMinute(),
+        ]);
+        $order->payments()->create(['method' => 'qris', 'status' => 'pending']);
+
+        $this->postJson('/webhooks/midtrans', $this->signedPayload($order))->assertOk();
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'expired']);
+        $this->assertDatabaseHas('payments', ['order_id' => $order->id, 'status' => 'expired']);
+        $this->assertDatabaseCount('user_template_entitlements', 0);
+        $this->assertDatabaseCount('financial_journals', 0);
     }
 
     public function test_failed_and_expired_webhooks_update_status(): void
@@ -228,7 +379,7 @@ class PaymentWebhookTest extends TestCase
 
     public function test_voucher_is_reserved_at_checkout_and_counted_when_payment_settles(): void
     {
-        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
         $voucher = Voucher::factory()->create(['code' => 'PROMO20', 'value' => 20000, 'used_count' => 0]);
         $user = User::factory()->create();
 
@@ -247,7 +398,7 @@ class PaymentWebhookTest extends TestCase
     public function test_manual_payment_proof_is_stored_on_private_disk_and_owner_only(): void
     {
         Storage::fake('local');
-        $template = Template::factory()->create(['price' => 149000, 'is_active' => true]);
+        $template = Template::factory()->create(['price' => 149000, 'is_active' => true, 'is_premium' => true]);
         $owner = User::factory()->create();
         $other = User::factory()->create();
         $order = app(OrderService::class)->create($owner->id, $template->slug, null, 'manual');

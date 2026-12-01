@@ -74,7 +74,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('role:admin|super-admin')->name('dashboard.admin');
     Route::get('/dashboard/accounting', fn () => redirect()->route('accounting.dashboard'))
         ->middleware(['verified', 'role:accounting|super-admin', 'permission:accounting.view'])->name('dashboard.accounting');
-    Route::get('/dashboard/user', fn () => view('dashboard.role', ['title' => 'User Dashboard']))
+    Route::get('/dashboard/user', [AuthController::class, 'userDashboard'])
         ->middleware('role:user')->name('dashboard.user');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -89,6 +89,7 @@ Route::post('/webhooks/midtrans', MidtransWebhookController::class)->name('webho
 
 Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::get('/checkout/{slug}', [CheckoutController::class, 'create'])->name('purchase.checkout');
+    Route::get('/checkout/package/{slug}', [CheckoutController::class, 'createPackage'])->name('purchase.package.checkout');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('purchase.store');
     Route::get('/payments', [CheckoutController::class, 'payments'])->name('purchase.payments');
     Route::get('/orders/{order}/instruction', [CheckoutController::class, 'instruction'])->name('purchase.instruction');
@@ -181,6 +182,7 @@ Route::middleware(['auth', 'active', 'verified', 'role:admin|super-admin', 'admi
     Route::middleware('permission:orders.view')->group(function () {
         Route::get('/transactions', [AdminCommerceController::class, 'transactions'])->name('transactions.index');
         Route::get('/transactions/{order}', [AdminCommerceController::class, 'showOrder'])->name('transactions.show');
+        Route::get('/transactions/{order}/invoice', [AdminCommerceController::class, 'invoice'])->name('transactions.invoice');
     });
     Route::middleware('permission:payments.verify')->group(function () {
         Route::get('/payments/{payment}/proof', [AdminCommerceController::class, 'paymentProof'])->name('payments.proof');

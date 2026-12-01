@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Invitation;
 use App\Models\Order;
+use App\Models\Setting;
 use App\Models\Template;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,11 +30,16 @@ class BusinessFlowTest extends TestCase
             'services.midtrans.server_key' => 'business-flow-server-key',
             'services.midtrans.is_production' => false,
         ]);
+        Setting::query()->create([
+            'key' => 'payment.enabled_methods',
+            'value' => json_encode(['va'], JSON_THROW_ON_ERROR),
+        ]);
 
         $template = Template::factory()->create([
             'registry_key' => 'minimalist-elegant',
             'is_active' => true,
             'price' => 149000,
+            'is_premium' => true,
         ]);
 
         $this->get(route('public.home'))->assertOk();
@@ -82,6 +88,11 @@ class BusinessFlowTest extends TestCase
             'payment_type' => 'bank_transfer',
         ])->assertOk();
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'paid']);
+        $this->post(route('purchase.store'), [
+            'template_slug' => $template->slug,
+            'method' => 'va',
+        ])->assertSessionHasErrors('template_slug');
+        $this->assertDatabaseCount('orders', 1);
 
         $this->post(route('invitation.create'))->assertRedirect();
         $invitation = Invitation::query()->where('user_id', $user->id)->firstOrFail();
@@ -95,6 +106,11 @@ class BusinessFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Nadya & Bima')
             ->assertSee('Tab ini masih berupa mockup');
+        $this->get(route('dashboard.user'))->assertOk()->assertSee('Nadya & Bima');
+        $this->get(route('purchase.invoice', $order))
+            ->assertOk()
+            ->assertSee($user->email)
+            ->assertSee($template->name);
         $this->putJson(route('invitation.tab.save', [$invitation, 'lokasi']), [
             'events' => [[
                 'type' => 'Akad',

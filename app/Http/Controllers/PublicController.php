@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Page;
 use App\Models\Template;
+use App\Models\UserPackageSubscription;
+use App\Services\AccessService;
 use App\Services\PublicCmsService;
 use Illuminate\View\View;
 
@@ -28,7 +30,7 @@ class PublicController extends Controller
         ]);
     }
 
-    public function template(string $slug): View
+    public function template(string $slug, AccessService $access): View
     {
         $template = $this->cms->template($slug);
         abort_if($template === null, 404);
@@ -45,12 +47,23 @@ class PublicController extends Controller
             'template' => $template,
             'similar' => $similar,
             'packages' => $this->cms->packages(),
+            'hasTemplateAccess' => auth()->check() && $access->hasTemplateAccess((int) auth()->id(), $template),
+            'canUseTemplate' => auth()->check() && $access->canUseTemplate((int) auth()->id(), $template),
         ]);
     }
 
     public function pricing(): View
     {
-        return view('public.pricing', ['packages' => $this->cms->packages(), 'faqs' => $this->cms->faqs()]);
+        $activeSubscription = auth()->check()
+            ? UserPackageSubscription::query()->active()->with('package')
+                ->where('user_id', auth()->id())->latest('started_at')->first()
+            : null;
+
+        return view('public.pricing', [
+            'packages' => $this->cms->packages(),
+            'faqs' => $this->cms->faqs(),
+            'activeSubscription' => $activeSubscription,
+        ]);
     }
 
     public function portfolio(): View

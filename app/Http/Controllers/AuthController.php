@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\UserPackageSubscription;
+use App\Services\AccessService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -205,5 +208,37 @@ class AuthController extends Controller
         }
 
         abort(403, 'Akun ini belum memiliki role dashboard.');
+    }
+
+    public function userDashboard(AccessService $access): View
+    {
+        $user = request()->user();
+        $invitations = $user->invitations()
+            ->with(['template:id,name,slug'])
+            ->withCount('guests')
+            ->latest()
+            ->limit(5)
+            ->get();
+        $subscriptions = UserPackageSubscription::query()
+            ->active()
+            ->with('package')
+            ->where('user_id', $user->id)
+            ->latest('started_at')
+            ->get();
+        $orders = Order::query()
+            ->with(['items', 'payment'])
+            ->where('user_id', $user->id)
+            ->latest()
+            ->limit(5)
+            ->get();
+
+        return view('mockup.user.dashboard', [
+            'invitations' => $invitations,
+            'templates' => $access->accessibleTemplates($user->id),
+            'subscriptions' => $subscriptions,
+            'orders' => $orders,
+            'invitationCount' => $user->invitations()->count(),
+            'guestCount' => $user->invitations()->withCount('guests')->get()->sum('guests_count'),
+        ]);
     }
 }

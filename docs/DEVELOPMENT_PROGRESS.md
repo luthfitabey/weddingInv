@@ -203,3 +203,12 @@
 - Package checkout tetap belum tersedia. Sebelum implementasi diperlukan keputusan durasi/renewal, definisi kuota, entitlement saat kedaluwarsa, promosi, voucher, refund, dan akses fitur. Tabel subscription saat ini belum ditegakkan oleh service entitlement.
 - Preview tidak tersedia untuk template tanpa registry key yang terdaftar.
 - Tidak ada dependensi package checkout untuk integrasi CMS/contact/template-preview dalam batch berikutnya; gunakan `PACKAGE_CHECKOUT_DESIGN.md` sebagai prasyarat terpisah sebelum CTA pembelian paket ditambahkan.
+
+## Registration Email From Header
+
+**Status: selesai.** Registration flow tidak diubah; mail settings sekarang memiliki fallback aman.
+
+- `ApplyMailSettings` memilih alamat settings hanya jika valid, lalu memakai `config('mail.from.address')` sebagai fallback. Nama pengirim kosong/missing memakai nama dari config. Middleware hanya menerapkan konfigurasi ketika alamat akhir lolos validasi email.
+- `WebsiteSettingsSeeder` mengisi `mail.from_name` dan `mail.from_address` dari konfigurasi mail, memperbaiki nilai yang kosong saat seeding ulang, dan mempertahankan sender settings kustom yang sudah terisi. `DatabaseSeeder` sudah memanggil seeder tersebut.
+- `config/mail.php` tetap menyediakan alamat fallback valid jika environment tidak mengatur `MAIL_FROM_ADDRESS`. Form admin untuk memperbarui nama/alamat pengirim tetap bekerja.
+- Validasi: `MailFromSettingsTest` — 4 test lulus, 15 assertion; test mengirim verification mail dengan array transport dan memeriksa header `From`, fallback/override settings, serta seeding missing/empty/custom values. Suite penuh: 93 test lulus, 668 assertion, tanpa failure; runner masih melaporkan satu test risky yang juga ada pada suite sebelumnya.

@@ -6,6 +6,8 @@ use App\Models\Page;
 use App\Models\Template;
 use App\Models\UserPackageSubscription;
 use App\Services\AccessService;
+use App\Services\DynamicTemplateRenderer;
+use App\Services\DynamicTemplateService;
 use App\Services\PublicCmsService;
 use Illuminate\View\View;
 
@@ -50,6 +52,28 @@ class PublicController extends Controller
             'hasTemplateAccess' => auth()->check() && $access->hasTemplateAccess((int) auth()->id(), $template),
             'canUseTemplate' => auth()->check() && $access->canUseTemplate((int) auth()->id(), $template),
         ]);
+    }
+
+    public function templatePreview(
+        string $slug,
+        DynamicTemplateService $dynamicTemplates,
+        DynamicTemplateRenderer $renderer
+    ): View {
+        $template = Template::query()
+            ->where('slug', $slug)
+            ->where('is_active', true)
+            ->where('source_type', 'dynamic')
+            ->with('currentVersion')
+            ->firstOrFail();
+        $version = $template->currentVersion;
+        abort_unless($version, 404);
+
+        return $renderer->render(
+            $version,
+            ['title' => $template->name, 'description' => $template->short_description],
+            $dynamicTemplates->defaultValues($version->components),
+            0
+        );
     }
 
     public function pricing(): View

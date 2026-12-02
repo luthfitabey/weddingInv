@@ -14,7 +14,7 @@ class Invitation extends Model
 
     protected $fillable = [
         'user_id', 'template_id', 'title', 'slug', 'event_type',
-        'status', 'guest_name', 'published_at',
+        'status', 'guest_name', 'published_at', 'template_version_id',
     ];
 
     protected function casts(): array
@@ -36,6 +36,11 @@ class Invitation extends Model
     public function template(): BelongsTo
     {
         return $this->belongsTo(Template::class);
+    }
+
+    public function templateVersion(): BelongsTo
+    {
+        return $this->belongsTo(TemplateVersion::class);
     }
 
     public function contents(): HasMany

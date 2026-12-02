@@ -32,7 +32,7 @@ class DatabaseSeederTest extends TestCase
         $superAdmin = Role::findByName('super-admin');
 
         $this->assertSame(4, Role::query()->count());
-        $this->assertSame(18, Permission::query()->count());
+        $this->assertSame(19, Permission::query()->count());
         $this->assertTrue($admin->hasPermissionTo('users.manage'));
         $this->assertFalse($admin->hasPermissionTo('accounting.manage'));
         $this->assertTrue($accounting->hasPermissionTo('accounting.manage'));
@@ -50,7 +50,7 @@ class DatabaseSeederTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
 
         $this->assertSame(4, Role::query()->count());
-        $this->assertSame(19, Permission::query()->count());
+        $this->assertSame(20, Permission::query()->count());
         $this->assertTrue($admin->fresh()->hasPermissionTo($customPermission));
         $this->assertFalse($admin->fresh()->hasPermissionTo('users.view'));
         $this->assertTrue(Role::findByName('super-admin')->hasPermissionTo('reports.custom'));

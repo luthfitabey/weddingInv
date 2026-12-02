@@ -18,7 +18,7 @@
         </ul>
     </nav>
     <aside class="main-sidebar elevation-4 sidebar-dark-gold">
-        <a href="{{ route('super.roles.index') }}" class="brand-link"><x-brand-logo /><span class="brand-text font-weight-light">Super Admin</span></a>
+        <a href="{{ route('public.home') }}" class="brand-link"><x-brand-logo /><span class="brand-text font-weight-light">Super Admin</span></a>
         <div class="sidebar"><nav class="mt-2"><ul class="nav nav-pills nav-sidebar flex-column">
             @can('security.manage')<li class="nav-item"><a href="{{ route('super.roles.index') }}" class="nav-link"><i class="nav-icon fas fa-user-shield"></i><p>Roles &amp; Permissions</p></a></li>@endcan
             @can('users.view')<li class="nav-item"><a href="{{ route('super.admins.index') }}" class="nav-link"><i class="nav-icon fas fa-users-cog"></i><p>Admins</p></a></li>@endcan

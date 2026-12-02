@@ -20,22 +20,63 @@
         </ul>
     </nav>
     <aside class="main-sidebar elevation-4 sidebar-dark-gold">
-        <a href="{{ route('admin.dashboard') }}" class="brand-link"><x-brand-logo /><span class="brand-text font-weight-light">Admin</span></a>
+        <a href="{{ route('public.home') }}" class="brand-link"><x-brand-logo /><span class="brand-text font-weight-light">Admin</span></a>
         <div class="sidebar">
             <nav class="mt-2"><ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
+                <li class="nav-header">DASHBOARD</li>
                 @can('dashboard.view')<li class="nav-item"><a href="{{ route('admin.dashboard') }}" class="nav-link {{ request()->routeIs('admin.dashboard')?'active':'' }}"><i class="nav-icon fas fa-chart-pie"></i><p>Dashboard</p></a></li>@endcan
-                @can('users.view')<li class="nav-item"><a href="{{ route('admin.users.index') }}" class="nav-link {{ request()->routeIs('admin.users.*')?'active':'' }}"><i class="nav-icon fas fa-users"></i><p>User</p></a></li>@endcan
-                @can('templates.manage')<li class="nav-item"><a href="{{ route('admin.templates.index') }}" class="nav-link {{ request()->routeIs('admin.templates.*')?'active':'' }}"><i class="nav-icon fas fa-window-maximize"></i><p>Template &amp; Kategori</p></a></li>@endcan
-                @can('packages.manage')<li class="nav-item"><a href="{{ route('admin.packages.index') }}" class="nav-link {{ request()->routeIs('admin.packages.*')?'active':'' }}"><i class="nav-icon fas fa-box"></i><p>Paket</p></a></li>@endcan
-                @can('vouchers.manage')<li class="nav-item"><a href="{{ route('admin.vouchers.index') }}" class="nav-link {{ request()->routeIs('admin.vouchers.*')?'active':'' }}"><i class="nav-icon fas fa-ticket-alt"></i><p>Voucher</p></a></li>@endcan
-                @can('orders.view')<li class="nav-item"><a href="{{ route('admin.transactions.index') }}" class="nav-link {{ request()->routeIs('admin.transactions.*')?'active':'' }}"><i class="nav-icon fas fa-credit-card"></i><p>Transaksi</p></a></li>@endcan
-                @can('cms.manage')<li class="nav-item"><a href="{{ route('admin.cms.index') }}" class="nav-link {{ request()->routeIs('admin.cms.*')?'active':'' }}"><i class="nav-icon fas fa-layer-group"></i><p>CMS</p></a></li>@endcan
-                @can('settings.manage')<li class="nav-item"><a href="{{ route('admin.settings.index') }}" class="nav-link {{ request()->routeIs('admin.settings.*')?'active':'' }}"><i class="nav-icon fas fa-cog"></i><p>Pengaturan</p></a></li>@endcan
-                @can('audit.view')<li class="nav-item"><a href="{{ route('admin.audit.index') }}" class="nav-link {{ request()->routeIs('admin.audit.*')?'active':'' }}"><i class="nav-icon fas fa-clipboard-list"></i><p>Audit Log</p></a></li>@endcan
+                @can('cms.manage')
+                    <li class="nav-header">WEBSITE MANAGEMENT</li>
+                    <li class="nav-item"><a href="{{ route('admin.cms.index', ['resource' => 'homepage']) }}" class="nav-link {{ request()->routeIs('admin.cms.index') && request()->query('resource') === 'homepage' ? 'active' : '' }}"><i class="nav-icon fas fa-house"></i><p>Landing Page</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.cms.index', ['resource' => 'banners']) }}" class="nav-link {{ request()->routeIs('admin.cms.index') && in_array(request()->query('resource', 'banners'), ['banners'], true) ? 'active' : '' }}"><i class="nav-icon fas fa-image"></i><p>Banner &amp; Hero</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.cms.index', ['resource' => 'faqs']) }}" class="nav-link {{ request()->routeIs('admin.cms.index') && request()->query('resource') === 'faqs' ? 'active' : '' }}"><i class="nav-icon fas fa-circle-question"></i><p>FAQ</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.cms.index', ['resource' => 'portfolios']) }}" class="nav-link {{ request()->routeIs('admin.cms.index') && request()->query('resource') === 'portfolios' ? 'active' : '' }}"><i class="nav-icon fas fa-images"></i><p>Portofolio</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.cms.index', ['resource' => 'testimonials']) }}" class="nav-link {{ request()->routeIs('admin.cms.index') && request()->query('resource') === 'testimonials' ? 'active' : '' }}"><i class="nav-icon fas fa-comment"></i><p>Testimoni</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.cms.index', ['resource' => 'pages']) }}" class="nav-link {{ request()->routeIs('admin.cms.index') && request()->query('resource') === 'pages' ? 'active' : '' }}"><i class="nav-icon fas fa-file-lines"></i><p>Halaman Informasi</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.settings.index') }}" class="nav-link {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}"><i class="nav-icon fas fa-magnifying-glass"></i><p>SEO &amp; Metadata</p></a></li>
+                @endcan
+                @can('templates.manage')
+                    <li class="nav-header">TEMPLATE MANAGEMENT</li>
+                    <li class="nav-item"><a href="{{ route('admin.templates.index') }}" class="nav-link {{ request()->routeIs('admin.templates.*') && !request()->boolean('create') ? 'active' : '' }}"><i class="nav-icon fas fa-window-maximize"></i><p>Semua Template</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.templates.index', ['create' => 1]) }}" class="nav-link {{ request()->routeIs('admin.templates.*') && request()->boolean('create') ? 'active' : '' }}"><i class="nav-icon fas fa-plus"></i><p>Tambah Template</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.templates.index') }}#categoryForm" class="nav-link"><i class="nav-icon fas fa-tags"></i><p>Kategori Template</p></a></li>
+                @endcan
+                @can('music.manage')
+                    <li class="nav-header">MUSIC MANAGEMENT</li>
+                    <li class="nav-item"><a href="{{ route('admin.music.index') }}" class="nav-link {{ request()->routeIs('admin.music.*') && !request()->boolean('create') ? 'active' : '' }}"><i class="nav-icon fas fa-music"></i><p>Perpustakaan Musik</p></a></li>
+                    <li class="nav-item"><a href="{{ route('admin.music.index', ['create' => 1]) }}" class="nav-link {{ request()->routeIs('admin.music.*') && request()->boolean('create') ? 'active' : '' }}"><i class="nav-icon fas fa-plus"></i><p>Tambah Musik</p></a></li>
+                @endcan
+                @can('users.view')
+                    <li class="nav-header">USER MANAGEMENT</li>
+                    <li class="nav-item"><a href="{{ route('admin.users.index') }}" class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}"><i class="nav-icon fas fa-users"></i><p>Pengguna</p></a></li>
+                @endcan
+                @if(auth()->user()->canAny(['packages.manage', 'vouchers.manage', 'orders.view', 'payments.verify']))
+                    <li class="nav-header">COMMERCE</li>
+                    @can('packages.manage')<li class="nav-item"><a href="{{ route('admin.packages.index') }}" class="nav-link {{ request()->routeIs('admin.packages.*') ? 'active' : '' }}"><i class="nav-icon fas fa-box"></i><p>Paket Berlangganan</p></a></li>@endcan
+                    @can('vouchers.manage')<li class="nav-item"><a href="{{ route('admin.vouchers.index') }}" class="nav-link {{ request()->routeIs('admin.vouchers.*') ? 'active' : '' }}"><i class="nav-icon fas fa-ticket-alt"></i><p>Voucher</p></a></li>@endcan
+                    @can('orders.view')<li class="nav-item"><a href="{{ route('admin.transactions.index') }}" class="nav-link {{ request()->routeIs('admin.transactions.*') && !request()->query('status') ? 'active' : '' }}"><i class="nav-icon fas fa-credit-card"></i><p>Transaksi</p></a></li>@endcan
+                    @can('payments.verify')<li class="nav-item"><a href="{{ route('admin.transactions.index', ['status' => 'pending']) }}" class="nav-link {{ request()->routeIs('admin.transactions.*') && request()->query('status') === 'pending' ? 'active' : '' }}"><i class="nav-icon fas fa-circle-check"></i><p>Verifikasi Pembayaran</p></a></li>@endcan
+                @endif
+                @if(auth()->user()->canAny(['settings.manage', 'audit.view']))
+                    <li class="nav-header">SYSTEM</li>
+                    @can('settings.manage')<li class="nav-item"><a href="{{ route('admin.settings.index') }}" class="nav-link {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}"><i class="nav-icon fas fa-cog"></i><p>Pengaturan Website</p></a></li>@endcan
+                    @can('audit.view')<li class="nav-item"><a href="{{ route('admin.audit.index') }}" class="nav-link {{ request()->routeIs('admin.audit.*') ? 'active' : '' }}"><i class="nav-icon fas fa-clipboard-list"></i><p>Audit Aktivitas</p></a></li>@endcan
+                @endif
             </ul></nav>
         </div>
     </aside>
-    <div class="content-wrapper"><section class="content-header"><div class="container-fluid"><div class="row mb-2"><div class="col-sm-6"><h1>@yield('title')</h1></div><div class="col-sm-6"><ol class="breadcrumb float-sm-right"><li class="breadcrumb-item"><a href="{{ route('admin.dashboard') }}">Admin</a></li><li class="breadcrumb-item active">@yield('title')</li></ol></div></div></div></section><section class="content"><div class="container-fluid">@yield('content')</div></section></div>
+    @php
+        $breadcrumbSection = match (true) {
+            request()->routeIs('admin.cms.*') => 'Website Management',
+            request()->routeIs('admin.templates.*') => 'Template Management',
+            request()->routeIs('admin.music.*') => 'Music Management',
+            request()->routeIs('admin.packages.*', 'admin.vouchers.*', 'admin.transactions.*', 'admin.payments.*') => 'Commerce',
+            request()->routeIs('admin.settings.*', 'admin.audit.*') => 'System',
+            request()->routeIs('admin.users.*') => 'User Management',
+            default => null,
+        };
+    @endphp
+    <div class="content-wrapper"><section class="content-header"><div class="container-fluid"><div class="row mb-2"><div class="col-sm-6"><h1>@yield('title')</h1></div><div class="col-sm-6"><ol class="breadcrumb float-sm-right"><li class="breadcrumb-item"><a href="{{ route('admin.dashboard') }}">Dashboard</a></li>@if($breadcrumbSection)<li class="breadcrumb-item">{{ $breadcrumbSection }}</li>@endif<li class="breadcrumb-item active">@yield('title')</li></ol></div></div></div></section><section class="content"><div class="container-fluid">@yield('content')</div></section></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>

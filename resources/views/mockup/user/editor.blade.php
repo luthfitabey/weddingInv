@@ -30,6 +30,9 @@
     $gallery = $invitation->galleries;
     $coverImage = $editorData['foto-utama']['cover_image'] ?? null;
     $seo = $editorData['seo-url'] ?? [];
+    $templateVersion = $invitation->templateVersion;
+    $templateComponents = $templateVersion?->components ?? [];
+    $customFieldValues = $editorData['custom-fields']['custom_fields'] ?? [];
 @endphp
 @section('content')
 <div class="editor-header">
@@ -61,6 +64,13 @@
     <a class="btn btn-dashboard-outline btn-sm" href="{{ route('invitation.wishes.index', $invitation) }}"><i class="bi bi-chat-heart"></i> Ucapan & doa</a>
     <a class="btn btn-dashboard-outline btn-sm" href="{{ route('invitation.guests.index', $invitation) }}#check-in"><i class="bi bi-qr-code-scan"></i> Check-in</a>
 </div>
+@if($templateVersion)
+    @include('mockup.user.dynamic-editor-fields', [
+        'components' => $templateComponents,
+        'values' => $customFieldValues,
+        'version' => $templateVersion,
+    ])
+@else
 <div class="editor-layout">
     <aside class="editor-tabs" aria-label="Bagian editor">
         @foreach([
@@ -198,6 +208,7 @@
                 <h2>Musik latar</h2><p>Pilih audio dari perpustakaan musik Anda, sematkan pemutar YouTube, atau unggah file sendiri (maksimal 15 MB).</p>
                 <label>Sumber musik
                     <select class="form-select" name="music[source_type]" data-music-source data-previous-source="{{ $musicSource }}">
+                        <option value="none" @selected($musicSource === 'none')>Tidak menggunakan musik</option>
                         <option value="upload" @selected($musicSource === 'upload')>Unggah file sendiri</option>
                         <option value="library" @selected($musicSource === 'library')>Perpustakaan musik saya</option>
                         <option value="youtube" @selected($musicSource === 'youtube')>Sematkan dari YouTube</option>
@@ -212,7 +223,7 @@
                         <select class="form-select" data-music-library-select>
                             <option value="">Pilih musik dari perpustakaan</option>
                             @foreach($musicLibrary as $track)
-                                <option value="{{ $track['path'] }}" @selected($musicPath === $track['path'])>{{ $track['title'] }}</option>
+                                <option value="{{ $track['path'] }}" data-preview-url="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($track['path']) }}" @selected($musicPath === $track['path'])>{{ $track['title'] }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -226,7 +237,11 @@
                 </div>
                 <input type="hidden" id="music-path" name="music[path]" value="{{ $musicPath }}">
                 <label class="editor-check"><input type="checkbox" name="music[autoplay]" value="1" data-boolean @checked($musicAutoplay)> Putar otomatis setelah tamu membuka undangan</label>
-                @if($musicPath && $musicSource !== 'youtube')<audio class="w-100 mt-3" controls src="{{ asset('storage/'.$musicPath) }}">Browser tidak mendukung pemutar audio.</audio>@endif
+                @if($musicPath && $musicSource !== 'youtube' && $musicSource !== 'none')
+                    <audio class="w-100 mt-3" controls preload="none" data-music-preview src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($musicPath) }}">Browser tidak mendukung pemutar audio.</audio>
+                @else
+                    <audio class="w-100 mt-3 d-none" controls preload="none" data-music-preview></audio>
+                @endif
             </form>
         </section>
 
@@ -362,6 +377,7 @@
         <div class="live-preview-frame mobile"><iframe id="livePreview" title="Pratinjau undangan" src="{{ route('invitation.preview', $invitation) }}"></iframe></div>
     </aside>
 </div>
+@endif
 @push('scripts')
 <script>
 (() => {
@@ -391,12 +407,19 @@
 
         const path = form.querySelector('[name="music[path]"]');
         const previousSource = source.dataset.previousSource;
-        if (source.value === 'youtube') {
+        if (source.value === 'youtube' || source.value === 'none') {
             path.value = '';
         } else if (source.value === 'library') {
             path.value = form.querySelector('[data-music-library-select]').value;
         } else if (previousSource !== 'upload') {
             path.value = '';
+        }
+        const previewAudio = form.querySelector('[data-music-preview]');
+        if (previewAudio && (source.value === 'youtube' || source.value === 'none')) {
+            previewAudio.pause();
+            previewAudio.removeAttribute('src');
+            previewAudio.classList.add('d-none');
+            previewAudio.load();
         }
         source.dataset.previousSource = source.value;
     }
@@ -461,10 +484,22 @@
 
     function formDataToObject(form) {
         const data = {};
+        const arrayInputs = Array.from(form.querySelectorAll('[data-json-array]'));
+        const arrayInputNames = new Set(arrayInputs.map((input) => input.name));
         new FormData(form).forEach((value, key) => {
-            if (key !== '_token' && !(value instanceof File)) {
+            if (key !== '_token' && !(value instanceof File) && !arrayInputNames.has(key)) {
                 appendPath(data, key, value);
             }
+        });
+        arrayInputs.forEach((input) => {
+            let value;
+            try {
+                value = JSON.parse(input.value || '[]');
+            } catch {
+                throw new Error('Daftar galeri harus berupa JSON array yang valid.');
+            }
+            if (!Array.isArray(value)) throw new Error('Daftar galeri harus berupa JSON array.');
+            appendPath(data, input.name, value);
         });
         form.querySelectorAll('[data-boolean]').forEach((input) => {
             appendPath(data, input.name, input.checked);
@@ -482,6 +517,16 @@
         if (event.target.matches('[data-music-source]')) updateMusicSource(form, true);
         if (event.target.matches('[data-music-library-select]')) {
             form.querySelector('[name="music[path]"]').value = event.target.value;
+            const previewAudio = form.querySelector('[data-music-preview]');
+            const previewUrl = event.target.selectedOptions[0]?.dataset.previewUrl;
+            if (previewUrl) {
+                previewAudio.src = previewUrl;
+                previewAudio.classList.remove('d-none');
+            } else {
+                previewAudio.removeAttribute('src');
+                previewAudio.classList.add('d-none');
+            }
+            previewAudio.load();
         }
         markDirty(form);
     });

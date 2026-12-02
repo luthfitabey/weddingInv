@@ -264,12 +264,12 @@ class PaymentWebhookTest extends TestCase
         ])->assertRedirect();
         $this->actingAs($user)->post(route('invitation.create'), [
             'template_id' => $template->id,
-        ])->assertRedirect();
+        ])->assertSessionHasErrors('template');
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseCount('user_template_entitlements', 1);
-        $this->assertDatabaseCount('invitations', 2);
+        $this->assertDatabaseCount('invitations', 1);
         $this->assertDatabaseCount('financial_journals', 0);
     }
 

@@ -196,7 +196,7 @@ class AuthController extends Controller
         $user = request()->user();
         $routes = [
             'super-admin' => 'dashboard.super-admin',
-            'admin' => 'dashboard.admin',
+            'admin' => 'admin.dashboard',
             'accounting' => 'dashboard.accounting',
             'user' => 'dashboard.user',
         ];

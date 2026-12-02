@@ -9,6 +9,7 @@ class UserTemplateEntitlement extends Model
 {
     protected $fillable = [
         'user_id', 'template_id', 'source', 'source_id', 'activated_at', 'expires_at',
+        'usage_limit', 'used_count',
     ];
 
     protected function casts(): array
@@ -16,6 +17,8 @@ class UserTemplateEntitlement extends Model
         return [
             'activated_at' => 'datetime',
             'expires_at' => 'datetime',
+            'usage_limit' => 'integer',
+            'used_count' => 'integer',
         ];
     }
 

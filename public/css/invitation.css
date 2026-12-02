@@ -25,6 +25,11 @@ body.invitation-preview .invitation-cover { position:relative;z-index:auto;inset
 .invitation-cover-page-content h2 { margin:18px 0;font-size:clamp(3rem,12vw,6rem); }
 .invitation-cover-page-content h2 span { color:var(--theme-primary); }
 .cover-page-date { margin:0 0 24px;letter-spacing:.08em; }
+.cover-countdown-grid { margin:12px auto 18px; }
+.cover-countdown-grid div { min-height:70px;border-color:rgba(43,38,32,.18); }
+.cover-countdown-grid strong { color:var(--theme-primary); }
+.cover-countdown-grid span { color:var(--ink); }
+.cover-page-guest { max-width:320px;margin:14px auto 20px; }
 .section-intro { max-width:650px;margin:0 auto 20px;color:#756c60; }
 .invitation-section h2 { margin:8px 0 16px;font-size:clamp(2.3rem,8vw,4.2rem);line-height:.95; }
 .section-kicker { color:var(--theme-primary); }

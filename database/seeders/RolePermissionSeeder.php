@@ -18,6 +18,7 @@ class RolePermissionSeeder extends Seeder
             'dashboard.view',
             'users.view', 'users.manage',
             'templates.view', 'templates.manage',
+            'music.manage',
             'packages.manage', 'vouchers.manage',
             'orders.view', 'orders.manage', 'payments.verify',
             'cms.manage', 'settings.manage',
@@ -33,7 +34,7 @@ class RolePermissionSeeder extends Seeder
         $assignments = [
             'admin' => [
                 'dashboard.view', 'users.view', 'users.manage',
-                'templates.view', 'templates.manage', 'packages.manage',
+                'templates.view', 'templates.manage', 'music.manage', 'packages.manage',
                 'vouchers.manage', 'orders.view', 'orders.manage',
                 'payments.verify', 'cms.manage', 'settings.manage', 'audit.view',
             ],
@@ -49,6 +50,10 @@ class RolePermissionSeeder extends Seeder
 
             if ($roleName === 'super-admin') {
                 $role->givePermissionTo(Permission::query()->where('guard_name', 'web')->get());
+            } elseif ($roleName === 'admin') {
+                $role->givePermissionTo($existing
+                    ? ['templates.view', 'templates.manage', 'music.manage']
+                    : $assignments[$roleName]);
             } elseif (! $existing && isset($assignments[$roleName])) {
                 $role->givePermissionTo($assignments[$roleName]);
             }

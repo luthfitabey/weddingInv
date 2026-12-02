@@ -14,7 +14,7 @@
 </head>
 <body class="user-dashboard">
 <aside class="dashboard-sidebar" id="dashboardSidebar">
-    <a class="dashboard-brand" href="{{ route('dashboard') }}"><x-brand-logo /></a>
+    <a class="dashboard-brand" href="{{ route('public.home') }}"><x-brand-logo /></a>
     <nav class="dashboard-nav" aria-label="Navigasi dashboard">
         <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-grid"></i><span>Dashboard</span></a>
         <a href="{{ Route::has('mockup.user.templates') ? route('mockup.user.templates') : route('dashboard') }}"><i class="bi bi-window-stack"></i><span>Template Saya</span></a>
@@ -35,6 +35,10 @@
         <button class="sidebar-toggle" type="button" aria-label="Buka menu" onclick="document.getElementById('dashboardSidebar').classList.toggle('open')"><i class="bi bi-list"></i></button>
         <div class="topbar-search"><i class="bi bi-search"></i><input type="search" placeholder="Cari undangan atau tamu..." aria-label="Cari"></div>
         <button class="icon-button" type="button" aria-label="Notifikasi" data-toast><i class="bi bi-bell"></i><span></span></button>
+        <form class="topbar-logout-form" method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button class="btn btn-dashboard-outline" type="submit"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Keluar</button>
+        </form>
     </header>
     <main class="dashboard-content">@yield('content')</main>
 </div>

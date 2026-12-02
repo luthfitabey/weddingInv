@@ -34,7 +34,7 @@ class AdminManagementTest extends TestCase
 
     private const PERMISSIONS = [
         'dashboard.view', 'users.view', 'users.manage',
-        'templates.view', 'templates.manage', 'packages.manage',
+        'templates.view', 'templates.manage', 'music.manage', 'packages.manage',
         'vouchers.manage', 'orders.view', 'orders.manage',
         'payments.verify', 'cms.manage', 'settings.manage', 'audit.view',
     ];
@@ -53,8 +53,17 @@ class AdminManagementTest extends TestCase
     public function test_dashboard_statistics_and_period_filter_use_database_records(): void
     {
         $admin = $this->admin();
+        $activity = AdminActivityLog::query()->create([
+            'actor_id' => $admin->id,
+            'action' => 'admin.music.created',
+        ]);
         $user = User::factory()->create(['created_at' => now()->subDays(2)]);
         $template = Template::factory()->create(['price' => 149000]);
+        Package::query()->create([
+            'name' => 'Test Package',
+            'slug' => 'test-package',
+            'price' => 99000,
+        ]);
         Invitation::query()->create([
             'user_id' => $user->id,
             'template_id' => $template->id,
@@ -71,7 +80,8 @@ class AdminManagementTest extends TestCase
             'paid_at' => now()->subDay(),
         ]);
         $paid->items()->create(['template_id' => $template->id, 'name' => $template->name, 'unit_price' => 149000, 'quantity' => 1]);
-        Order::factory()->create(['user_id' => $user->id, 'status' => OrderStatus::Pending]);
+        $pending = Order::factory()->create(['user_id' => $user->id, 'status' => OrderStatus::Pending]);
+        $pending->items()->create(['template_id' => $template->id, 'name' => $template->name, 'unit_price' => 149000, 'quantity' => 2]);
 
         $response = $this->actingAs($admin)->get(route('admin.dashboard', ['period' => '7d']));
         $response->assertOk()->assertViewHas('stats', function (array $stats): bool {
@@ -79,12 +89,16 @@ class AdminManagementTest extends TestCase
                 && $stats['active_users'] === 2
                 && $stats['invitations'] === 1
                 && $stats['published_invitations'] === 1
+                && $stats['templates'] === 1
+                && $stats['template_sales'] === 1
+                && $stats['packages'] === 1
                 && $stats['orders'] === 2
                 && $stats['pending_orders'] === 1
                 && $stats['paid_orders'] === 1
                 && $stats['revenue'] === 129000;
         });
         $response->assertViewHas('chart', fn (array $chart) => count($chart['labels']) === 7);
+        $response->assertViewHas('recentActivity', fn ($activities) => $activities->contains('id', $activity->id));
         $this->get(route('admin.dashboard'))->assertOk();
     }
 
@@ -188,6 +202,63 @@ class AdminManagementTest extends TestCase
         $unusedVoucher = Voucher::factory()->create();
         $this->delete(route('admin.vouchers.destroy', $unusedVoucher))->assertRedirect();
         $this->assertDatabaseMissing('vouchers', ['id' => $unusedVoucher->id]);
+    }
+
+    public function test_paid_package_requires_a_duration_and_template_quota_is_explicit(): void
+    {
+        $admin = $this->admin();
+        $attributes = [
+            'name' => 'Paket Baru',
+            'slug' => 'paket-baru',
+            'price' => 99000,
+            'template_quota' => 0,
+            'invitation_quota' => 1,
+            'guest_quota' => 50,
+            'gallery_quota' => 5,
+            'sort_order' => 1,
+            'features_text' => '',
+        ];
+
+        $this->actingAs($admin)
+            ->post(route('admin.packages.store'), $attributes)
+            ->assertSessionHasErrors('duration_days');
+        $this->assertDatabaseMissing('packages', ['slug' => 'paket-baru']);
+
+        $this->post(route('admin.packages.store'), $attributes + ['duration_days' => 30])
+            ->assertRedirect();
+        $this->assertDatabaseHas('packages', [
+            'slug' => 'paket-baru',
+            'duration_days' => 30,
+            'template_quota' => 0,
+        ]);
+    }
+
+    public function test_template_usage_quota_is_snapshotted_and_caps_created_invitations(): void
+    {
+        $user = $this->user();
+        $template = Template::factory()->create([
+            'price' => 149000,
+            'is_premium' => true,
+            'usage_quota' => 2,
+        ]);
+        $order = app(OrderService::class)->create($user->id, $template->slug);
+        $this->assertSame(2, $order->items->first()->product_snapshot['usage_quota']);
+
+        $template->update(['usage_quota' => 9]);
+        $order->update(['status' => OrderStatus::Paid, 'paid_at' => now()]);
+        app(\App\Services\AccessService::class)->activatePaidOrder($order);
+
+        $this->actingAs($user)->post(route('invitation.create'), ['template_id' => $template->id])->assertRedirect();
+        $this->post(route('invitation.create'), ['template_id' => $template->id])->assertRedirect();
+        $this->post(route('invitation.create'), ['template_id' => $template->id])->assertSessionHasErrors('template');
+
+        $this->assertDatabaseHas('user_template_entitlements', [
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'usage_limit' => 2,
+            'used_count' => 2,
+        ]);
+        $this->assertDatabaseCount('invitations', 2);
     }
 
     public function test_manual_payment_proof_is_private_and_verification_is_single_use(): void

@@ -3,8 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Models\Invitation;
+use App\Models\MusicTrack;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -12,7 +14,11 @@ class InvitationTabRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        $invitation = $this->route('invitation');
+
+        return $this->user() !== null
+            && $invitation instanceof Invitation
+            && Gate::allows('update', $invitation);
     }
 
     public function rules(): array
@@ -86,7 +92,7 @@ class InvitationTabRequest extends FormRequest
                         }
                     },
                 ],
-                'music.source_type' => ['required', Rule::in(['upload', 'library', 'youtube'])],
+                'music.source_type' => ['required', Rule::in(['upload', 'library', 'youtube', 'none'])],
                 'music.title' => ['nullable', 'string', 'max:150'],
                 'music.path' => ['nullable', 'string', 'max:255', $musicPath],
                 'music.youtube_url' => ['nullable', 'string', 'max:500', $this->youtubeUrlRule()],
@@ -140,8 +146,96 @@ class InvitationTabRequest extends FormRequest
                 'streaming_url' => ['nullable', 'url', 'max:500', $this->httpsUrlRule()],
                 'streaming_label' => ['nullable', 'string', 'max:100'],
             ],
+            'custom-fields' => $this->dynamicComponentRules($invitation),
             default => [],
         };
+    }
+
+    private function dynamicComponentRules(Invitation $invitation): array
+    {
+        $version = $invitation->templateVersion;
+        abort_unless($version, 404);
+        $components = $version->components ?? [];
+        $editable = array_values(array_filter(
+            $components,
+            fn (array $component): bool => ($component['active'] ?? false) && ($component['editable'] ?? false)
+        ));
+        $editableKeys = array_column($editable, 'key');
+        $rules = [
+            'custom_fields' => $editableKeys === []
+                ? ['sometimes', 'array']
+                : ['required', 'array:'.implode(',', $editableKeys)],
+        ];
+
+        foreach ($components as $component) {
+            $key = $component['key'];
+            $attribute = 'custom_fields.'.$key;
+            if (! ($component['active'] ?? false) || ! ($component['editable'] ?? false)) {
+                $rules[$attribute] = ['prohibited'];
+
+                continue;
+            }
+
+            $fieldRules = [($component['required'] ?? false) ? 'required' : 'nullable'];
+            $maxLength = min(10000, max(1, (int) ($component['max_length'] ?? 2000)));
+            switch ($component['type']) {
+                case 'rsvp':
+                    $fieldRules[] = 'boolean';
+                    break;
+                case 'date':
+                case 'countdown':
+                    $fieldRules[] = 'date_format:Y-m-d';
+                    break;
+                case 'time':
+                    $fieldRules[] = 'date_format:H:i';
+                    break;
+                case 'datetime':
+                    $fieldRules[] = 'date';
+                    break;
+                case 'google_maps':
+                case 'video':
+                    $fieldRules[] = 'url';
+                    $fieldRules[] = 'max:'.$maxLength;
+                    $fieldRules[] = $this->httpsUrlRule();
+                    break;
+                case 'image':
+                    $fieldRules[] = 'string';
+                    $fieldRules[] = 'max:255';
+                    $fieldRules[] = $this->mediaPathRule($invitation->id);
+                    break;
+                case 'gallery':
+                    $fieldRules = [($component['required'] ?? false) ? 'required' : 'nullable', 'array', 'max:50'];
+                    $rules[$attribute.'.*'] = ['required', 'string', 'max:255', $this->mediaPathRule($invitation->id)];
+                    break;
+                case 'music_library':
+                    $fieldRules[] = 'string';
+                    $fieldRules[] = 'max:255';
+                    $fieldRules[] = function (string $field, mixed $value, Closure $fail) use ($invitation, $key): void {
+                        if (! is_string($value) || $value === '') {
+                            return;
+                        }
+                        $track = MusicTrack::query()->where('audio_path', $value)->first();
+                        $saved = $invitation->contents()->where('tab', 'custom-fields')->first();
+                        $savedPath = $saved?->data['custom_fields'][$key] ?? null;
+                        if ((! $track || (! $track->is_active && $savedPath !== $value))
+                            || ! Storage::disk('public')->exists($value)) {
+                            $fail('Pilih musik yang aktif dari Music Library.');
+                        }
+                    };
+                    break;
+                default:
+                    $fieldRules[] = 'string';
+                    $fieldRules[] = 'max:'.$maxLength;
+                    if (isset($component['min']) && $component['min'] > 0) {
+                        $fieldRules[] = 'min:'.$component['min'];
+                    }
+                    break;
+            }
+
+            $rules[$attribute] = $fieldRules;
+        }
+
+        return $rules;
     }
 
     private function mediaPathRule(int $invitationId): Closure
@@ -167,7 +261,23 @@ class InvitationTabRequest extends FormRequest
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($invitation): void {
             $source = $this->input('music.source_type');
-            if ($source === 'youtube') {
+            if (in_array($source, ['youtube', 'none'], true)) {
+                return;
+            }
+
+            if (! is_string($value) || $value === '') {
+                $fail('Pilih audio yang diunggah atau musik yang aktif.');
+
+                return;
+            }
+
+            $track = MusicTrack::query()->where('audio_path', $value)->first();
+            if ($track) {
+                if ($source !== 'library'
+                    || (! $track->is_active && ! $invitation->music()->where('music_track_id', $track->id)->exists())) {
+                    $fail('Pilih musik yang aktif atau musik yang sudah terpasang pada undangan ini.');
+                }
+
                 return;
             }
 

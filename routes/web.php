@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\AdminCmsController;
 use App\Http\Controllers\AdminCommerceController;
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\AdminMusicController;
 use App\Http\Controllers\AdminTemplateController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
@@ -28,6 +29,7 @@ Route::get('/', [PublicController::class, 'home'])->name('public.home');
 
 Route::get('/home', [PublicController::class, 'home'])->name('public.home.alias');
 Route::get('/templates', [PublicController::class, 'catalog'])->name('public.templates');
+Route::get('/templates/{slug}/preview', [PublicController::class, 'templatePreview'])->name('public.template.dynamic-preview');
 Route::get('/preview/template/{slug}', [TemplatePreviewController::class, 'publicPreview'])
     ->whereIn('slug', array_keys(config('invitation_templates', [])))
     ->name('public.template.preview');
@@ -70,7 +72,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
     Route::get('/dashboard/super-admin', fn () => redirect()->route('super.roles.index'))
         ->middleware(['verified', 'role:super-admin', 'permission:security.manage'])->name('dashboard.super-admin');
-    Route::get('/dashboard/admin', fn () => view('dashboard.role', ['title' => 'Admin Dashboard']))
+    Route::get('/dashboard/admin', fn () => redirect()->route('admin.dashboard'))
         ->middleware('role:admin|super-admin')->name('dashboard.admin');
     Route::get('/dashboard/accounting', fn () => redirect()->route('accounting.dashboard'))
         ->middleware(['verified', 'role:accounting|super-admin', 'permission:accounting.view'])->name('dashboard.accounting');
@@ -158,13 +160,22 @@ Route::middleware(['auth', 'active', 'verified', 'role:admin|super-admin', 'admi
         Route::get('/templates', [AdminTemplateController::class, 'index'])->name('templates.index');
         Route::post('/templates', [AdminTemplateController::class, 'store'])->name('templates.store');
         Route::get('/templates/{template}/edit', [AdminTemplateController::class, 'edit'])->name('templates.edit');
+        Route::get('/templates/{template}/preview', [AdminTemplateController::class, 'preview'])->name('templates.preview');
         Route::put('/templates/{template}', [AdminTemplateController::class, 'update'])->name('templates.update');
         Route::delete('/templates/{template}', [AdminTemplateController::class, 'destroy'])->name('templates.destroy');
         Route::post('/templates/{template}/duplicate', [AdminTemplateController::class, 'duplicate'])->name('templates.duplicate');
         Route::post('/templates/{template}/archive', [AdminTemplateController::class, 'archive'])->name('templates.archive');
+        Route::post('/templates/{template}/publish', [AdminTemplateController::class, 'publish'])->name('templates.publish');
         Route::post('/template-categories', [AdminTemplateController::class, 'categoryStore'])->name('template-categories.store');
         Route::put('/template-categories/{category}', [AdminTemplateController::class, 'categoryUpdate'])->name('template-categories.update');
         Route::delete('/template-categories/{category}', [AdminTemplateController::class, 'categoryDestroy'])->name('template-categories.destroy');
+    });
+
+    Route::middleware('permission:music.manage')->group(function () {
+        Route::get('/music', [AdminMusicController::class, 'index'])->name('music.index');
+        Route::post('/music', [AdminMusicController::class, 'store'])->name('music.store');
+        Route::put('/music/{track}', [AdminMusicController::class, 'update'])->name('music.update');
+        Route::delete('/music/{track}', [AdminMusicController::class, 'destroy'])->name('music.destroy');
     });
 
     Route::middleware('permission:packages.manage')->group(function () {

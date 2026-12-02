@@ -6,6 +6,7 @@ use App\Enums\InvitationStatus;
 use App\Http\Requests\InvitationTabRequest;
 use App\Models\Invitation;
 use App\Models\InvitationMusic;
+use App\Models\MusicTrack;
 use App\Models\Template;
 use App\Models\User;
 use App\Models\UserPackageSubscription;
@@ -48,8 +49,11 @@ class UserInvitationController extends Controller
             ? Template::query()->where('is_active', true)->findOrFail($attributes['template_id'])
             : $access->accessibleTemplates($userId)->first();
         abort_unless($template, 403);
+        $templateVersion = $template->source_type === 'dynamic'
+            ? $template->currentVersion()->firstOrFail()
+            : null;
 
-        return DB::transaction(function () use ($request, $access, $template, $userId): RedirectResponse {
+        return DB::transaction(function () use ($request, $access, $template, $templateVersion, $userId): RedirectResponse {
             User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
             $access->claimTemplate($userId, $template);
 
@@ -81,6 +85,7 @@ class UserInvitationController extends Controller
                 'event_type' => 'Wedding',
                 'status' => InvitationStatus::Draft,
                 'guest_name' => 'Nama Tamu',
+                'template_version_id' => $templateVersion?->id,
             ]);
 
             return redirect()->route('invitation.editor', $invitation);
@@ -94,7 +99,7 @@ class UserInvitationController extends Controller
         return view('mockup.user.editor', [
             'invitation' => $invitation->load([
                 'template', 'contents', 'events', 'stories',
-                'galleries', 'music', 'giftAccounts',
+                'galleries', 'music', 'giftAccounts', 'templateVersion',
             ]),
             'editorData' => $invitation->contents->keyBy('tab')->map(fn ($content) => $content->data)->all(),
             'musicLibrary' => $this->musicLibrary($invitation),
@@ -128,6 +133,13 @@ class UserInvitationController extends Controller
                     'title' => pathinfo($path, PATHINFO_FILENAME),
                 ];
             }
+        }
+
+        foreach (MusicTrack::query()->active()->orderBy('sort_order')->orderBy('title')->get(['title', 'artist', 'audio_path']) as $track) {
+            $tracks[$track->audio_path] = [
+                'path' => $track->audio_path,
+                'title' => $track->title.' — '.$track->artist,
+            ];
         }
 
         return array_values($tracks);
@@ -173,8 +185,18 @@ class UserInvitationController extends Controller
                 'profil-pasangan-pengundang', 'foto-utama', 'detail-acara', 'lokasi',
                 'cerita-perjalanan', 'galeri-foto', 'musik', 'susunan-acara',
                 'ucapan', 'amplop-digital', 'daftar-rekening', 'pengaturan-tampilan',
-                'seo-url', 'quote', 'streaming',
+                'seo-url', 'quote', 'streaming', 'custom-fields',
             ], true)) {
+                if ($tab === 'custom-fields') {
+                    $version = $invitation->templateVersion;
+                    abort_unless($version, 422, 'Undangan ini tidak menggunakan editable components dinamis.');
+                    $values = collect($version->components)
+                        ->where('active', true)
+                        ->mapWithKeys(fn (array $component) => [$component['key'] => $component['default']])
+                        ->all();
+                    $data['custom_fields'] = array_merge($values, $data['custom_fields'] ?? []);
+                }
+
                 if ($tab === 'seo-url' && array_key_exists('slug', $data)) {
                     $invitation->forceFill(['slug' => $data['slug']])->save();
                 }
@@ -196,10 +218,14 @@ class UserInvitationController extends Controller
                 }
                 if ($tab === 'musik' && array_key_exists('music', $data)) {
                     $invitation->music()->delete();
-                    if ($data['music']['source_type'] !== 'youtube') {
-                        $invitation->music()->create(array_intersect_key($data['music'], array_flip([
+                    if (! in_array($data['music']['source_type'], ['youtube', 'none'], true)) {
+                        $music = array_intersect_key($data['music'], array_flip([
                             'title', 'path', 'autoplay',
-                        ])));
+                        ]));
+                        $music['music_track_id'] = MusicTrack::query()
+                            ->where('audio_path', $music['path'])
+                            ->value('id');
+                        $invitation->music()->create($music);
                     }
                 }
                 if ($tab === 'susunan-acara') {

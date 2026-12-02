@@ -58,12 +58,16 @@ class AccessService
 
     public function canUseTemplate(int $userId, Template $template): bool
     {
-        if ($this->hasTemplateAccess($userId, $template)) {
+        if ($this->hasAvailableTemplateEntitlement($userId, $template)) {
+            return true;
+        }
+
+        if ($this->hasUnclaimedLegacyTemplateAccess($userId, $template)) {
             return true;
         }
 
         if (! $template->is_premium || (int) $template->price === 0) {
-            return true;
+            return ! $this->hasTemplateAccess($userId, $template);
         }
 
         return $this->hasAvailablePackageTemplateQuota($userId);
@@ -77,44 +81,119 @@ class AccessService
                 throw ValidationException::withMessages(['template' => 'Template ini sedang tidak tersedia.']);
             }
 
-            if ($this->hasTemplateAccess($userId, $template)) {
+            $entitlements = UserTemplateEntitlement::query()
+                ->where('user_id', $userId)
+                ->where('template_id', $template->id)
+                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->orderBy('activated_at')
+                ->lockForUpdate()
+                ->get();
+            $availableEntitlement = $entitlements->first(
+                fn (UserTemplateEntitlement $entitlement): bool => $entitlement->used_count < $entitlement->usage_limit
+            );
+            if ($availableEntitlement) {
+                $availableEntitlement->increment('used_count');
+
                 return;
             }
 
             if (! $template->is_premium || (int) $template->price === 0) {
-                UserTemplateEntitlement::query()->firstOrCreate(
+                $freeEntitlement = UserTemplateEntitlement::query()
+                    ->where('user_id', $userId)
+                    ->where('template_id', $template->id)
+                    ->where('source', 'free')
+                    ->where('source_id', $template->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($freeEntitlement) {
+                    throw ValidationException::withMessages([
+                        'template' => 'Kuota penggunaan template ini telah habis. Pilih template lain atau hubungi admin.',
+                    ]);
+                }
+
+                UserTemplateEntitlement::query()->create([
+                    'user_id' => $userId,
+                    'template_id' => $template->id,
+                    'source' => 'free',
+                    'source_id' => $template->id,
+                    'activated_at' => now(),
+                    'usage_limit' => $template->usage_quota,
+                    'used_count' => 1,
+                ]);
+
+                return;
+            }
+
+            $legacyAccess = UserTemplateAccess::query()
+                ->where('user_id', $userId)
+                ->where('template_id', $template->id)
+                ->where(fn ($query) => $query->whereNull('order_id')
+                    ->orWhereHas('order', fn ($order) => $order->where('status', 'paid')))
+                ->lockForUpdate()
+                ->first();
+            if ($legacyAccess && $entitlements->isEmpty()) {
+                $legacyEntitlement = UserTemplateEntitlement::query()->firstOrCreate(
                     [
                         'user_id' => $userId,
                         'template_id' => $template->id,
-                        'source' => 'free',
-                        'source_id' => $template->id,
+                        'source' => 'legacy_access',
+                        'source_id' => $legacyAccess->id,
                     ],
-                    ['activated_at' => now()]
+                    [
+                        'activated_at' => now(),
+                        'usage_limit' => $template->usage_quota,
+                        'used_count' => 0,
+                    ]
                 );
+                if ($legacyEntitlement->used_count < $legacyEntitlement->usage_limit) {
+                    $legacyEntitlement->increment('used_count');
 
-                return;
+                    return;
+                }
             }
 
             $subscriptions = $this->activePackageSubscriptions($userId, true);
             foreach ($subscriptions as $subscription) {
                 $templateQuota = $subscription->quota('template_quota');
-                if ($templateQuota !== null && $this->usedPackageTemplateQuota($subscription->id) >= $templateQuota) {
+                if ($templateQuota === null || $this->usedPackageTemplateQuota($subscription->id) >= $templateQuota) {
                     continue;
                 }
-                UserTemplateEntitlement::query()->firstOrCreate(
-                    [
+
+                $packageEntitlement = UserTemplateEntitlement::query()
+                    ->where('user_id', $userId)
+                    ->where('template_id', $template->id)
+                    ->where('source', 'package')
+                    ->where('source_id', $subscription->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $packageEntitlement) {
+                    $packageEntitlement = UserTemplateEntitlement::query()->create([
                         'user_id' => $userId,
                         'template_id' => $template->id,
                         'source' => 'package',
                         'source_id' => $subscription->id,
-                    ],
-                    [
                         'activated_at' => now(),
                         'expires_at' => $subscription->expires_at,
-                    ]
-                );
+                        'usage_limit' => $template->usage_quota,
+                        'used_count' => 0,
+                    ]);
+                }
 
-                return;
+                if ($packageEntitlement->used_count < $packageEntitlement->usage_limit) {
+                    $packageEntitlement->increment('used_count');
+
+                    return;
+                }
+
+                continue;
+            }
+
+            if ($entitlements->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'template' => 'Kuota penggunaan template ini telah habis. Beli template lagi atau pilih template lain.',
+                ]);
             }
 
             throw ValidationException::withMessages([
@@ -127,12 +206,39 @@ class AccessService
     {
         foreach ($this->activePackageSubscriptions($userId) as $subscription) {
             $templateQuota = $subscription->quota('template_quota');
-            if ($templateQuota === null || $this->usedPackageTemplateQuota($subscription->id) < $templateQuota) {
+            if ($templateQuota !== null && $this->usedPackageTemplateQuota($subscription->id) < $templateQuota) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private function hasAvailableTemplateEntitlement(int $userId, Template $template): bool
+    {
+        return UserTemplateEntitlement::query()
+            ->where('user_id', $userId)
+            ->where('template_id', $template->id)
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->whereColumn('used_count', '<', 'usage_limit')
+            ->exists();
+    }
+
+    private function hasUnclaimedLegacyTemplateAccess(int $userId, Template $template): bool
+    {
+        $legacyAccess = UserTemplateAccess::query()
+            ->where('user_id', $userId)
+            ->where('template_id', $template->id)
+            ->where(fn ($query) => $query->whereNull('order_id')
+                ->orWhereHas('order', fn ($order) => $order->where('status', 'paid')))
+            ->first();
+
+        return $legacyAccess !== null && ! UserTemplateEntitlement::query()
+            ->where('user_id', $userId)
+            ->where('template_id', $template->id)
+            ->where('source', 'legacy_access')
+            ->where('source_id', $legacyAccess->id)
+            ->exists();
     }
 
     private function activePackageSubscriptions(int $userId, bool $lock = false): Collection
@@ -266,7 +372,11 @@ class AccessService
                         'source' => 'individual_purchase',
                         'source_id' => $order->id,
                     ],
-                    ['activated_at' => now()]
+                    [
+                        'activated_at' => now(),
+                        'usage_limit' => max(1, (int) ($item->product_snapshot['usage_quota'] ?? 1)),
+                        'used_count' => 0,
+                    ]
                 );
             }
         });

@@ -51,6 +51,7 @@ class OrderService
                         'registry_key' => $template->registry_key,
                         'event_type' => $template->event_type,
                         'category' => $template->category?->name,
+                        'usage_quota' => $template->usage_quota,
                     ],
                 ]
             );

@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Enums\InvitationStatus;
 use App\Enums\OrderStatus;
+use App\Models\AdminActivityLog;
 use App\Models\Invitation;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Package;
+use App\Models\Template;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -74,11 +77,22 @@ class AdminDashboardController extends Controller
                 'revenue' => array_values($revenue),
             ],
             'topTemplates' => $topTemplates,
+            'recentActivity' => AdminActivityLog::query()
+                ->with('actor:id,name')
+                ->latest()
+                ->limit(8)
+                ->get(),
             'stats' => [
                 'users' => User::query()->count(),
                 'active_users' => User::query()->where('is_active', true)->count(),
                 'invitations' => Invitation::query()->count(),
                 'published_invitations' => Invitation::query()->where('status', InvitationStatus::Published)->count(),
+                'templates' => Template::query()->count(),
+                'template_sales' => (int) OrderItem::query()
+                    ->whereNotNull('template_id')
+                    ->whereHas('order', fn ($query) => $query->where('status', OrderStatus::Paid))
+                    ->sum('quantity'),
+                'packages' => Package::query()->count(),
                 'orders' => Order::query()->count(),
                 'pending_orders' => Order::query()->where('status', OrderStatus::Pending)->count(),
                 'paid_orders' => Order::query()->where('status', OrderStatus::Paid)->count(),

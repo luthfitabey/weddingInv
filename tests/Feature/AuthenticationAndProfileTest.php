@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -115,6 +116,42 @@ class AuthenticationAndProfileTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_user_dashboard_links_brand_to_landing_and_exposes_logout_form(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole('user');
+
+        $this->actingAs($user)
+            ->get(route('invitation.index'))
+            ->assertOk()
+            ->assertSee('class="dashboard-brand" href="'.route('public.home').'"', false)
+            ->assertSee('action="'.route('logout').'"', false)
+            ->assertSee('>Keluar</button>', false);
+    }
+
+    public function test_staff_dashboards_link_brand_to_landing_and_include_logout_form(): void
+    {
+        $staffRoutes = [
+            ['admin', 'admin.dashboard', 'dashboard.view'],
+            ['super-admin', 'super.roles.index', 'security.manage'],
+            ['accounting', 'accounting.dashboard', 'accounting.view'],
+        ];
+
+        foreach ($staffRoutes as [$roleName, $routeName, $permissionName]) {
+            $permission = Permission::findOrCreate($permissionName, 'web');
+            Role::findByName($roleName, 'web')->givePermissionTo($permission);
+            $user = User::factory()->create(['email_verified_at' => now()]);
+            $user->assignRole($roleName);
+
+            $this->actingAs($user)
+                ->get(route($routeName))
+                ->assertOk()
+                ->assertSee('href="'.route('public.home').'"', false)
+                ->assertSee('action="'.route('logout').'"', false)
+                ->assertSee('type="submit"', false);
+        }
+    }
+
     public function test_forgot_password_uses_generic_response_and_sends_reset_notification(): void
     {
         Notification::fake();
@@ -166,7 +203,7 @@ class AuthenticationAndProfileTest extends TestCase
     {
         $targets = [
             'super-admin' => 'dashboard.super-admin',
-            'admin' => 'dashboard.admin',
+            'admin' => 'admin.dashboard',
             'accounting' => 'dashboard.accounting',
             'user' => 'dashboard.user',
         ];
@@ -178,6 +215,20 @@ class AuthenticationAndProfileTest extends TestCase
             $this->actingAs($user)->get(route('dashboard'))
                 ->assertRedirect(route($route));
         }
+    }
+
+    public function test_admin_login_reaches_the_real_admin_dashboard(): void
+    {
+        Permission::findOrCreate('dashboard.view', 'web');
+        Role::findByName('admin', 'web')->givePermissionTo('dashboard.view');
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole('admin');
+
+        $this->followingRedirects()
+            ->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertOk()
+            ->assertViewIs('admin.dashboard')
+            ->assertSee('Total Template');
     }
 
     public function test_user_cannot_access_admin_dashboard(): void

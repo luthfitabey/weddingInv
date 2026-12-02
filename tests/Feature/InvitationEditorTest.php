@@ -396,7 +396,20 @@ class InvitationEditorTest extends TestCase
             ->assertSee('invitation-preview', false)
             ->assertSee('invitation-cover-page', false)
             ->assertSee('Lihat Isi Undangan')
-            ->assertSee('data-autoplay="true"', false);
+            ->assertSee('data-autoplay="true"', false)
+            ->assertSeeInOrder([
+                '<section class="invitation-section invitation-cover-page"',
+                '<section class="invitation-section quote-section"',
+                'id="invitationIntro"',
+                '<section class="invitation-section couple-section"',
+                '<section class="invitation-section event-section"',
+                '<section class="invitation-section streaming-section"',
+                '<section class="invitation-section story-section"',
+                '<section class="invitation-section gallery-section"',
+                '<section class="invitation-section rsvp-section"',
+                '<section class="invitation-section wishes-section"',
+                '<section class="invitation-section gift-section"',
+            ], false);
     }
 
     public function test_user_can_reuse_owned_music_uploads_and_youtube_is_embedded_not_converted(): void
@@ -454,7 +467,10 @@ class InvitationEditorTest extends TestCase
         $this->actingAs($user)
             ->get(route('invitation.preview', $target))
             ->assertOk()
-            ->assertSee('<audio controls preload="none" data-autoplay="true">', false);
+            ->assertSee('<audio id="backgroundAudio" preload="none" data-autoplay="true" aria-hidden="true" tabindex="-1">', false)
+            ->assertDontSee('<audio controls', false)
+            ->assertSee('music-toggle', false)
+            ->assertDontSee('Musik Latar');
 
         $this->actingAs($user)
             ->putJson(route('invitation.tab.save', [$target, 'musik']), [

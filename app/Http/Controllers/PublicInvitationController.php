@@ -6,6 +6,7 @@ use App\Enums\InvitationStatus;
 use App\Models\Invitation;
 use App\Models\InvitationContent;
 use App\Models\InvitationGuest;
+use App\Services\DynamicTemplateRenderer;
 use App\Services\InvitationRenderer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -14,27 +15,33 @@ use Illuminate\View\View;
 
 class PublicInvitationController extends Controller
 {
-    public function show(Request $request, string $slug, InvitationRenderer $renderer): View
+    public function show(Request $request, string $slug, InvitationRenderer $renderer, DynamicTemplateRenderer $dynamicRenderer): View
     {
         $invitation = Invitation::query()
-            ->with(['template', 'contents', 'events', 'stories', 'galleries', 'music', 'giftAccounts'])
+            ->with(['template', 'templateVersion', 'contents', 'events', 'stories', 'galleries', 'music', 'giftAccounts'])
             ->where('slug', $slug)
             ->where('status', InvitationStatus::Published)
             ->firstOrFail();
 
-        return $this->renderInvitation($request, $invitation, $renderer);
+        return $this->renderInvitation($request, $invitation, $renderer, $dynamicRenderer);
     }
 
-    public function preview(Request $request, Invitation $invitation, InvitationRenderer $renderer): View
+    public function preview(Request $request, Invitation $invitation, InvitationRenderer $renderer, DynamicTemplateRenderer $dynamicRenderer): View
     {
         Gate::authorize('view', $invitation);
 
-        return $this->renderInvitation($request, $invitation, $renderer, true);
+        return $this->renderInvitation($request, $invitation, $renderer, $dynamicRenderer, true);
     }
 
-    private function renderInvitation(Request $request, Invitation $invitation, InvitationRenderer $renderer, bool $previewMode = false): View
+    private function renderInvitation(
+        Request $request,
+        Invitation $invitation,
+        InvitationRenderer $renderer,
+        DynamicTemplateRenderer $dynamicRenderer,
+        bool $previewMode = false
+    ): View
     {
-        $invitation->loadMissing(['template', 'contents', 'events', 'stories', 'galleries', 'music', 'giftAccounts']);
+        $invitation->loadMissing(['template', 'templateVersion', 'contents', 'events', 'stories', 'galleries', 'music', 'giftAccounts']);
         $guest = $this->resolveGuest($invitation, $request->query('guest'));
 
         if ($guest) {
@@ -81,7 +88,7 @@ class PublicInvitationController extends Controller
             'photo' => ! empty($person['photo']) ? Storage::disk('public')->url($person['photo']) : null,
         ]) : [])->all();
 
-        return $renderer->render($invitation->template->registry_key, [
+        $renderData = [
             'title' => $main['title'] ?? $invitation->title,
             'slug' => $invitation->slug,
             'event_type' => $invitation->event_type,
@@ -147,7 +154,21 @@ class PublicInvitationController extends Controller
                 'description' => $seo['seo_description'] ?? "Undangan digital Elea's Invitation.",
                 'og_image' => null,
             ],
-        ]);
+        ];
+
+        if ($invitation->template_version_id) {
+            $customFieldData = $this->contentData($contents->get('custom-fields'));
+            abort_unless($invitation->templateVersion, 500, 'Versi template untuk undangan ini tidak ditemukan.');
+
+            return $dynamicRenderer->render(
+                $invitation->templateVersion,
+                $renderData,
+                is_array($customFieldData['custom_fields'] ?? null) ? $customFieldData['custom_fields'] : [],
+                $invitation->id
+            );
+        }
+
+        return $renderer->render((string) $invitation->template->registry_key, $renderData);
     }
 
     private function resolveGuest(Invitation $invitation, mixed $token): ?InvitationGuest
@@ -185,6 +206,15 @@ class PublicInvitationController extends Controller
 
     private function renderMusic(Invitation $invitation, array $settings): array
     {
+        if (($settings['source_type'] ?? null) === 'none') {
+            return [
+                'title' => null,
+                'path' => null,
+                'autoplay' => false,
+                'youtube_embed_url' => null,
+            ];
+        }
+
         if (($settings['source_type'] ?? null) === 'youtube') {
             $videoId = $this->youtubeVideoId($settings['youtube_url'] ?? null);
 

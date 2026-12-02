@@ -51,9 +51,28 @@
                 @endforeach
             </h2>
             <p class="cover-page-date">{{ $invitation['events'][0]['starts_at'] ?? 'Tanggal dan waktu akan diumumkan' }}</p>
+            @if(!empty($invitation['events'][0]['starts_at_iso']))
+                <p class="section-kicker">Menuju hari bahagia</p>
+                <div class="countdown-grid cover-countdown-grid" id="countdown" data-countdown="{{ $invitation['events'][0]['starts_at_iso'] }}">
+                    @foreach(['hari' => 'Hari', 'jam' => 'Jam', 'menit' => 'Menit', 'detik' => 'Detik'] as $unit => $label)
+                        <div><strong data-unit="{{ $unit }}">00</strong><span>{{ $label }}</span></div>
+                    @endforeach
+                </div>
+            @endif
+            <div class="guest-card cover-page-guest">
+                <small>Kepada Yth.</small>
+                <strong>{{ $guestName }}</strong>
+            </div>
             <a class="outline-action" href="#invitationIntro">Lihat Isi Undangan <i class="bi bi-arrow-down"></i></a>
         </div>
     </section>
+
+    @if(!empty($invitation['quote']['quote']))
+    <section class="invitation-section quote-section">
+        <blockquote>{{ $invitation['quote']['quote'] }}</blockquote>
+        @if(!empty($invitation['quote']['quote_author']))<p>{{ $invitation['quote']['quote_author'] }}</p>@endif
+    </section>
+    @endif
 
     <section class="invitation-section invitation-intro" id="invitationIntro">
         <div class="section-ornament"></div>
@@ -83,18 +102,6 @@
             @endforeach
         </div>
     </section>
-
-    @if(!empty($invitation['events'][0]['starts_at_iso']))
-    <section class="invitation-section countdown-section">
-        <p class="section-kicker">Menuju hari bahagia</p>
-        <h2>Hitung Mundur</h2>
-        <div class="countdown-grid" id="countdown" data-countdown="{{ $invitation['events'][0]['starts_at_iso'] ?? '' }}">
-            @foreach(['hari' => 'Hari', 'jam' => 'Jam', 'menit' => 'Menit', 'detik' => 'Detik'] as $unit => $label)
-                <div><strong data-unit="{{ $unit }}">00</strong><span>{{ $label }}</span></div>
-            @endforeach
-        </div>
-    </section>
-    @endif
 
     @if(!count($invitation['events']) && (!empty($invitation['location']['location_name']) || !empty($invitation['location']['address'])))
     <section class="invitation-section location-section">
@@ -130,6 +137,13 @@
     </section>
     @endif
 
+    @if(!empty($invitation['streaming']['streaming_url']))
+    <section class="invitation-section streaming-section">
+        <p class="section-kicker">Saksikan Secara Langsung</p>
+        <a class="outline-action" href="{{ $invitation['streaming']['streaming_url'] }}" target="_blank" rel="noopener noreferrer">{{ ($invitation['streaming']['streaming_label'] ?? null) ?: 'Buka Live Streaming' }}</a>
+    </section>
+    @endif
+
     <section class="invitation-section story-section">
         <p class="section-kicker">Perjalanan Kami</p>
         <h2>Cerita Cinta</h2>
@@ -161,34 +175,12 @@
         </div>
     </section>
 
-    @if(!empty($invitation['quote']['quote']))
-    <section class="invitation-section quote-section">
-        <blockquote>{{ $invitation['quote']['quote'] }}</blockquote>
-        @if(!empty($invitation['quote']['quote_author']))<p>{{ $invitation['quote']['quote_author'] }}</p>@endif
-    </section>
-    @endif
-
     @if(!empty($invitation['music']['youtube_embed_url']))
     <section class="invitation-section music-section">
         <p class="section-kicker">Musik dari YouTube</p>
         @if(!empty($invitation['music']['title']))<h2>{{ $invitation['music']['title'] }}</h2>@endif
         <iframe class="youtube-music-player" src="{{ $invitation['music']['youtube_embed_url'] }}" data-autoplay="{{ $invitation['music']['autoplay'] ? 'true' : 'false' }}" title="Pemutar musik YouTube" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
         <p class="music-playback-note">Pemutar akan mencoba mulai setelah tamu membuka undangan. Jika browser memblokir putar otomatis, tekan tombol Putar pada pemutar.</p>
-    </section>
-    @elseif(!empty($invitation['music']['path']))
-    <section class="invitation-section music-section">
-        <p class="section-kicker">Musik Latar</p>
-        <p>{{ $invitation['music']['title'] ?: 'Musik untuk hari istimewa kami' }}</p>
-        <audio controls preload="none" data-autoplay="{{ $invitation['music']['autoplay'] ? 'true' : 'false' }}">
-            <source src="{{ $invitation['music']['path'] }}">
-        </audio>
-    </section>
-    @endif
-
-    @if(!empty($invitation['streaming']['streaming_url']))
-    <section class="invitation-section streaming-section">
-        <p class="section-kicker">Saksikan Secara Langsung</p>
-        <a class="outline-action" href="{{ $invitation['streaming']['streaming_url'] }}" target="_blank" rel="noopener noreferrer">{{ ($invitation['streaming']['streaming_label'] ?? null) ?: 'Buka Live Streaming' }}</a>
     </section>
     @endif
 
@@ -270,11 +262,14 @@
 </main>
 
 @if(!empty($invitation['music']['path']))
+<audio id="backgroundAudio" preload="none" data-autoplay="{{ $invitation['music']['autoplay'] ? 'true' : 'false' }}" aria-hidden="true" tabindex="-1">
+    <source src="{{ $invitation['music']['path'] }}">
+</audio>
 <button class="music-toggle" type="button" id="musicToggle" aria-label="Nyalakan musik"><i class="bi bi-music-note-beamed"></i></button>
 @endif
 
 <script>
-const backgroundAudio = document.querySelector('.music-section audio');
+const backgroundAudio = document.getElementById('backgroundAudio');
 const youtubeMusicPlayer = document.querySelector('.youtube-music-player');
 const musicToggle = document.getElementById('musicToggle');
 

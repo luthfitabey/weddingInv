@@ -16,6 +16,9 @@
         ['User Aktif', $stats['active_users'], 'fa-user-check', 'small-box-sage'],
         ['Total Undangan', $stats['invitations'], 'fa-envelope-open-text', 'small-box-blue'],
         ['Dipublikasikan', $stats['published_invitations'], 'fa-globe', 'small-box-rose'],
+        ['Total Template', $stats['templates'], 'fa-window-maximize', 'small-box-gold'],
+        ['Template Terjual', $stats['template_sales'], 'fa-cart-shopping', 'small-box-sage'],
+        ['Total Paket', $stats['packages'], 'fa-box', 'small-box-blue'],
         ['Total Transaksi', $stats['orders'], 'fa-receipt', 'small-box-gold'],
         ['Transaksi Pending', $stats['pending_orders'], 'fa-hourglass-half', 'small-box-sage'],
         ['Transaksi Berhasil', $stats['paid_orders'], 'fa-check-circle', 'small-box-blue'],
@@ -43,6 +46,25 @@
             </tbody></table></div>
         </div>
         <div class="info-box"><span class="info-box-icon bg-light"><i class="fas fa-coins"></i></span><div class="info-box-content"><span class="info-box-text">Pendapatan periode ini</span><span class="info-box-number">{{ \App\Support\Format::rupiah($stats['period_revenue']) }}</span></div></div>
+    </div>
+</div>
+<div class="card">
+    <div class="card-header"><h3 class="card-title">Aktivitas Admin Terbaru</h3></div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>Admin</th><th>Aktivitas</th><th>Waktu</th></tr></thead>
+            <tbody>
+                @forelse($recentActivity as $activity)
+                    <tr>
+                        <td>{{ $activity->actor?->name ?? 'Sistem' }}</td>
+                        <td>{{ $activity->action }}</td>
+                        <td>{{ $activity->created_at?->format('d M Y H:i') }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="3" class="text-center text-muted">Belum ada aktivitas admin.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
 </div>
 @push('scripts')

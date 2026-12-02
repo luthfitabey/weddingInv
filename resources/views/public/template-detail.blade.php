@@ -14,6 +14,12 @@
 @else
     <a class="btn btn-gold flex-grow-1" href="{{ route('purchase.checkout', $template->slug) }}">Beli Template</a>
 @endif
-@if($template->registry_key && array_key_exists($template->registry_key, config('invitation_templates', [])))<a class="btn btn-outline-gold" href="{{ route('public.template.preview', $template->registry_key) }}" target="_blank" rel="noopener">Preview</a>@else<span class="btn btn-outline-gold disabled" aria-disabled="true">Preview belum tersedia</span>@endif</div></div></div></div></section>
+@if($template->source_type === 'dynamic')
+    <a class="btn btn-outline-gold" href="{{ route('public.template.dynamic-preview', $template->slug) }}" target="_blank" rel="noopener">Preview</a>
+@elseif($template->registry_key && array_key_exists($template->registry_key, config('invitation_templates', [])))
+    <a class="btn btn-outline-gold" href="{{ route('public.template.preview', $template->registry_key) }}" target="_blank" rel="noopener">Preview</a>
+@else
+    <span class="btn btn-outline-gold disabled" aria-disabled="true">Preview belum tersedia</span>
+@endif</div></div></div></div></section>
 <section class="public-section public-section-beige"><div class="container"><x-page-header eyebrow="Template Serupa" title="Pilihan lain untuk Anda" /><div class="template-card-grid mt-4">@forelse($similar as $item)<article class="template-card"><div class="template-preview-placeholder"><span class="template-label">{{ $item->is_premium?'Premium':'Gratis' }}</span><div class="template-mini-cover"><strong>A &amp; K</strong></div></div><div class="template-card-body"><div><h3>{{ $item->name }}</h3><span>{{ $item->category?->name }}</span></div><strong>{{ \App\Support\Format::rupiah($item->price) }}</strong></div><div class="template-card-actions"><a class="btn btn-gold btn-sm w-100" href="{{ route('public.template',$item->slug) }}">Lihat</a></div></article>@empty<x-empty-state title="Belum ada template serupa" />@endforelse</div></div></section>
 @endsection

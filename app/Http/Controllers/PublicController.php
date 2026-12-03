@@ -9,6 +9,7 @@ use App\Services\AccessService;
 use App\Services\DynamicTemplateRenderer;
 use App\Services\DynamicTemplateService;
 use App\Services\PublicCmsService;
+use App\Services\TemplateVisualConfigurationService;
 use Illuminate\View\View;
 
 class PublicController extends Controller
@@ -57,7 +58,8 @@ class PublicController extends Controller
     public function templatePreview(
         string $slug,
         DynamicTemplateService $dynamicTemplates,
-        DynamicTemplateRenderer $renderer
+        DynamicTemplateRenderer $renderer,
+        TemplateVisualConfigurationService $visualConfigurations
     ): View {
         $template = Template::query()
             ->where('slug', $slug)
@@ -70,7 +72,12 @@ class PublicController extends Controller
 
         return $renderer->render(
             $version,
-            ['title' => $template->name, 'description' => $template->short_description],
+            [
+                'title' => $template->name,
+                'description' => $template->short_description,
+                'theme' => $visualConfigurations->defaultValues($visualConfigurations->configurationForTemplate($template)),
+                'visual_config' => $visualConfigurations->configurationForTemplate($template),
+            ],
             $dynamicTemplates->defaultValues($version->components),
             0
         );

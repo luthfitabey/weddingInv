@@ -89,28 +89,36 @@
 
 - Memperbaiki penempatan konfigurasi Midtrans agar nilai `services.midtrans.*` membaca environment dengan benar.
 - Checkout kini membuat transaksi Snap dari backend, menyimpan token/redirect secara privat, memvalidasi host redirect, dan menyediakan retry untuk transaksi pending. Webhook tetap menjadi sumber status transaksi; nominal, signature, idempotensi, dan `fraud_status=accept` untuk capture diperiksa sebelum status paid.
-- Editor menyimpan data utama serta lokasi acara ke database. Data lokasi tampil kembali pada undangan publik. Tab editor lain secara eksplisit ditandai masih mockup dan tidak menampilkan aksi simpan palsu.
+- Editor memiliki alur database-backed untuk data undangan, dynamic editable components, media/music, autosave, draft preview, publikasi, RSVP/wishes, dan berbagi tautan.
 - Menambahkan feature flow test dari registrasi dan verifikasi sampai checkout/webhook, pembuatan undangan, edit data utama/lokasi, tautan tamu personal, RSVP, ucapan, dan rekap.
 - Menambahkan command bootstrap super-admin production `php artisan app:create-super-admin`; password dimasukkan melalui prompt tersembunyi, bukan argumen command.
 - Memperbarui README serta panduan lokal Windows/XAMPP, skema database, role/permission, pembayaran, deployment, backup/recovery, dan laporan audit.
 
+### Kustomisasi visual berbasis template
+
+- Lima template registry statis menyediakan schema visual untuk palet warna, font, layout cover, dekorasi, section, serta urutan section; template dinamis membatasi pilihan ke warna dan tipografi.
+- Schema template disimpan di `templates.visual_config`; undangan baru menyimpan snapshot schema bersama nilai tema agar perubahan konfigurasi template tidak mengubah editor undangan lama.
+- Backend memvalidasi definisi schema dan nilai user terhadap key, tipe, palet, opsi, section, serta urutan yang diizinkan. Editor menyediakan kontrol schema-driven dan preview langsung.
+- Template legacy yang tidak memiliki registry key tidak menampilkan opsi visual yang tidak didukung, tetapi tetap dapat membuat undangan. Registry key eksplisit yang tidak terdaftar tetap ditolak.
+- Browser memeriksa tampilan editor dan preview visual pada desktop/tablet/mobile, serta interaksi live preview dengan request penyimpanan sengaja dibatalkan. Penyimpanan perubahan visual melalui browser belum diverifikasi.
+
 ### Validasi Batch 05
 
-- `php artisan test` — **76 test lulus, 551 assertion**; mencakup alur bisnis terintegrasi dan regresi authentication, guest, admin, payment, accounting, serta super-admin. Test memakai SQLite in-memory dari `phpunit.xml`, bukan database MySQL dari `.env`.
+- `php artisan test` — **131 test lulus, 1,101 assertion**; test memakai SQLite in-memory dari `phpunit.xml`, bukan MariaDB dari `.env`. Runner melaporkan satu risky test, `PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`, yang lulus 7 assertion tetapi meninggalkan output buffer terbuka.
 - `php artisan view:cache` — berhasil.
-- Pint pada file PHP Batch 05 — berhasil.
-- `composer validate --no-check-publish` — manifest valid. Composer menampilkan deprecation notice internal untuk `$http_response_header`, bukan kegagalan validasi.
-- `npm run build` — berhasil; Vite menampilkan peringatan opsional bahwa `fontaine` tidak terpasang, tetapi aset berhasil dibangun.
+- Pint pada file PHP terkait perubahan visual — lulus.
+- `node --check resources/js/app.js` dan `node --check vite.config.js` — lulus.
+- `php artisan migrate:status` — seluruh 21 migration berstatus `Ran`; tidak ada migration yang dijalankan pada verifikasi ini.
 - `git diff --check` — berhasil.
 
 ### Release blockers dan batasan bukti
 
 - **Jangan deploy sebagai production dulu.** Midtrans baru diuji melalui HTTP fake, bukan transaksi merchant sandbox/live dengan callback HTTPS; SMTP/queue belum diverifikasi melalui provider.
-- Editor 15-tab masih parsial: hanya data utama dan lokasi acara yang berfungsi penuh pada UI; foto upload, data pasangan, cerita, galeri, musik, gift accounts, RSVP/wishes settings, tampilan, dan SEO belum seluruhnya memiliki form terhubung.
+- Alur browser untuk edit dan penyimpanan perubahan visual belum diuji end-to-end dengan data yang dipersist. Foto gallery contoh pada data demo juga merujuk ke path yang tidak tersedia di public storage.
 - Rekonsiliasi statement bank/Midtrans eksternal, backup otomatis beserta restore drill, dan load/performance profiling staging belum tersedia.
-- Pengujian penuh berjalan di SQLite. MySQL lokal tidak menerima koneksi saat dicoba, sehingga migrasi/concurrency di engine target (termasuk race condition withdrawal) perlu divalidasi pada staging MySQL.
+- Feature test menggunakan SQLite; status migration pada MariaDB lokal terverifikasi, tetapi eksekusi migrasi di database MySQL/MariaDB bersih dan concurrency nyata (termasuk race condition withdrawal) belum diuji.
 - Tidak ada browser-based E2E atau penetration test eksternal; feature tests dan source review bukan pengganti keduanya.
-- Route inventory Batch 05: 160 route pada production dan 212 pada local, dengan route mockup hanya tersedia di local. Migration baru: `2026_11_30_120000_add_midtrans_snap_fields_to_payments_table.php` (menjadi total 12 migration pada audit ini).
+- Route inventory Batch 05: 160 route pada production dan 212 pada local, dengan route mockup hanya tersedia di local. Migration visual baru: `2026_12_03_080000_add_visual_config_to_templates.php`; status database lokal kini 21/21 migration `Ran`.
 
 ## Batch 04 — Accounting & Super Admin
 
@@ -207,6 +215,32 @@
 ## Registration Email From Header
 
 **Status: selesai.** Registration flow tidak diubah; mail settings sekarang memiliki fallback aman.
+
+## Invitation Editor Completion Follow-up
+
+The user editor already has database-backed forms for legacy template sections, dynamic-template editable fields, media uploads, per-tab autosave, draft preview, publishing, RSVP/wishes, and music selection. This follow-up adds a content-completeness gate before publishing static invitations, saves dirty editor tabs before submitting publication, exposes copy-link and WhatsApp sharing for published invitations, and fills missing optional couple-profile values safely in the public renderer.
+
+Story and gallery rows can also be reordered in the editor. No migration or route changes were required.
+
+## Invitation Editor Runtime and Media Follow-up
+
+- Image uploads are checked for image MIME and extension and remain subject to the existing 5 MB image / 15 MB audio limits. When GD can safely decode JPEG/PNG/WebP, images are resized to a 2,400 px maximum edge and re-encoded only when the result is smaller; unsupported/oriented/large-decoded images retain their uploaded bytes. Public invitation images below the initial cover use lazy loading and async decoding; the opening cover uses high fetch priority.
+- Replaced media is deleted only when it is within the invitation's media directory and no relational or invitation-content reference remains. Existing gallery quota enforcement applies when gallery entries are saved. Package snapshots do not define a general media-count or upload-size entitlement, so no additional quotas were invented; covers/story images are not incorrectly counted against the gallery quota.
+- The runtime has GD WebP encode/decode support, but conversion to WebP, thumbnails, and responsive `srcset` variants are not implemented. At the end of Batch 04.1, browser/runtime checks were blocked by the stopped local MySQL server; the subsequent Batch 04.2 verification is recorded below.
+- Validation: `php artisan test` — 128 tests passed, 1,075 assertions; runner reported one risky test (`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`). Invitation editor focused tests passed (12 tests, 147 assertions). Pint on changed PHP files, editor JavaScript syntax check, and `git diff --check` passed.
+
+Remaining work includes product decisions/configuration for media-count and upload-size entitlement limits, complete template-defined section visibility/layout controls, video media where supported, and browser-based mobile/desktop screenshots and end-to-end testing.
+
+## Batch 04.2 — Database Runtime and Browser Verification
+
+- Initial check found no MySQL/MariaDB Windows service, server process, or listener on port 3306. XAMPP MariaDB 10.4.32 is installed and its existing `weddinginv` datadir is present. During this audit an XAMPP Control Panel-managed MariaDB process came online; the direct second-start attempt reported that InnoDB `ibdata1` was not writable. Do not start a second server against the same datadir. No file permissions, database data, environment values, or migrations were changed.
+- `.env` database settings and `config/database.php` resolve to the same MySQL host/port/database. Once the XAMPP-managed server was active, TCP/authentication and Laravel connectivity succeeded. `php artisan migrate:status` reports all 20 migrations `Ran`. Critical invitation, editor, guest, subscription, and ledger tables use InnoDB; MariaDB reports JSON columns as `LONGTEXT` (its JSON alias). No migration was executed because none was pending and no backup was confirmed.
+- Browser verification with an existing local demo account: login, user dashboard, public template catalogue (5 entries), template library, invitation list, all 16 editor tabs, editor preview iframe and owner preview route, guest/RSVP/wishes dashboards, and published public invitation returned successfully. The published slug returns HTTP 200 without login; the existing draft slug returns HTTP 404. The cover-open interaction and countdown were observed working.
+- DOM measurements at 1440, 768, and 390 CSS px reported no document horizontal overflow on the public invitation and editor. Mobile touch testing found the open sidebar covered its hamburger toggle; the mobile topbar now layers above the drawer, and opening/closing it plus selecting an editor tab was verified at 390 CSS px. Dashboard, editor, preview, template catalogue, public desktop, and public mobile screenshot captures were generated in the session. No invitation/business fields, invitation statuses, RSVP/wishes, or uploads were changed; login may have updated session state.
+- Public-media limitation found: all four gallery rows on the demo published invitation reference `mockup-assets/pattern.svg`, which exists under `public/mockup-assets` but not under `storage/app/public`; `/storage/mockup-assets/pattern.svg` returns HTTP 403. Thus gallery photo rendering is not verified and those demo gallery images are broken. The demo public invitation has no audio player, and there is no guest token/RSVP form for this sample; these submission/playback flows were not browser-tested.
+- Validation: `php artisan test` — 128 tests passed, 1,075 assertions; Pint, editor JavaScript syntax, and `git diff --check` passed. PHPUnit reports `PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap` as risky because the test/tested code left an output buffer open; it still passed all 7 assertions.
+
+Batch 05 can proceed for development work now that MySQL and basic user/public routes are available. It is not a production-readiness sign-off: upload/autosave/RSVP persistence was not exercised in the browser, seeded gallery media is broken, and migration execution on a clean MySQL database plus MySQL concurrency behavior remain unverified.
 
 - `ApplyMailSettings` memilih alamat settings hanya jika valid, lalu memakai `config('mail.from.address')` sebagai fallback. Nama pengirim kosong/missing memakai nama dari config. Middleware hanya menerapkan konfigurasi ketika alamat akhir lolos validasi email.
 - `WebsiteSettingsSeeder` mengisi `mail.from_name` dan `mail.from_address` dari konfigurasi mail, memperbaiki nilai yang kosong saat seeding ulang, dan mempertahankan sender settings kustom yang sudah terisi. `DatabaseSeeder` sudah memanggil seeder tersebut.

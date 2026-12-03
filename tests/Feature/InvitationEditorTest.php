@@ -6,6 +6,7 @@ use App\Models\Invitation;
 use App\Models\Template;
 use App\Models\User;
 use App\Models\UserTemplateAccess;
+use App\Services\TemplateVisualConfigurationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -33,7 +34,9 @@ class InvitationEditorTest extends TestCase
         $this->actingAs($user)
             ->get(route('invitation.editor', $invitation))
             ->assertOk()
-            ->assertSee('Data utama');
+            ->assertSee('Data utama')
+            ->assertSee('data-move-row="up"', false)
+            ->assertSee('Pindahkan foto ke bawah');
 
         $this->actingAs($user)
             ->putJson('/dashboard/invitations/'.$invitation->id.'/tabs/data-utama', [
@@ -44,6 +47,19 @@ class InvitationEditorTest extends TestCase
             ])
             ->assertOk()
             ->assertJson(['saved' => true]);
+        $invitation->contents()->create([
+            'tab' => 'profil-pasangan-pengundang',
+            'data' => ['couple' => [
+                ['name' => 'Rani', 'nickname' => 'Ran'],
+                ['name' => 'Dimas', 'nickname' => 'Dim'],
+            ]],
+        ]);
+        $invitation->events()->create([
+            'type' => 'Akad',
+            'name' => 'Akad nikah',
+            'starts_at' => now()->addMonth(),
+            'venue_name' => 'Gedung Melati',
+        ]);
 
         $this->actingAs($user)
             ->post('/dashboard/invitations/'.$invitation->id.'/publish')
@@ -54,6 +70,12 @@ class InvitationEditorTest extends TestCase
             'slug' => 'pernikahan-baru',
             'status' => 'published',
         ]);
+        $this->actingAs($user)
+            ->get(route('invitation.editor', $invitation))
+            ->assertOk()
+            ->assertSee('Salin link')
+            ->assertSee('wa.me/?text=', false)
+            ->assertSee(route('invitation.public', 'pernikahan-baru'));
 
         $this->get('/invitation/pernikahan-baru?to=Nama+Tamu')
             ->assertOk()
@@ -64,6 +86,47 @@ class InvitationEditorTest extends TestCase
             ->assertRedirect();
 
         $this->assertDatabaseMissing('invitations', ['id' => $invitation->id]);
+    }
+
+    public function test_invitation_with_legacy_template_without_registry_key_can_be_created(): void
+    {
+        $user = User::factory()->create();
+        $template = Template::factory()->create(['registry_key' => null]);
+        UserTemplateAccess::create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'activated_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('invitation.create'), ['template_id' => $template->id])
+            ->assertRedirect();
+
+        $invitation = Invitation::query()->where('user_id', $user->id)->firstOrFail();
+        $visualSettings = $invitation->contents()
+            ->where('tab', 'pengaturan-tampilan')
+            ->firstOrFail()
+            ->data['visual_schema'];
+
+        $this->assertSame([
+            'settings' => [],
+            'sections' => [],
+            'section_order' => [],
+        ], $visualSettings);
+
+        $this->actingAs($user)
+            ->get(route('invitation.editor', $invitation))
+            ->assertOk()
+            ->assertDontSee('Warna utama');
+
+        $legacyInvitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+        ]);
+        $this->actingAs($user)
+            ->get(route('invitation.editor', $legacyInvitation))
+            ->assertOk()
+            ->assertDontSee('Warna utama');
     }
 
     public function test_user_cannot_access_other_users_invitation_editor(): void
@@ -111,6 +174,34 @@ class InvitationEditorTest extends TestCase
         $this->actingAs($user)
             ->post('/dashboard/invitations/'.$invitation->id.'/publish')
             ->assertForbidden();
+    }
+
+    public function test_incomplete_static_invitation_cannot_be_published(): void
+    {
+        $user = User::factory()->create();
+        $template = Template::factory()->create(['registry_key' => 'minimalist-elegant']);
+        UserTemplateAccess::create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'activated_at' => now(),
+        ]);
+        $invitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'status' => 'draft',
+        ]);
+
+        $this->actingAs($user)
+            ->from(route('invitation.editor', $invitation))
+            ->post(route('invitation.publish', $invitation))
+            ->assertRedirect(route('invitation.editor', $invitation))
+            ->assertSessionHasErrors('publish');
+
+        $this->assertDatabaseHas('invitations', [
+            'id' => $invitation->id,
+            'status' => 'draft',
+        ]);
+        $this->get(route('invitation.public', $invitation->slug))->assertNotFound();
     }
 
     public function test_owner_can_preview_draft_with_saved_editor_content(): void
@@ -166,6 +257,7 @@ class InvitationEditorTest extends TestCase
             ->assertSee('Tonton siaran')
             ->assertSee('Cerita yang tersimpan')
             ->assertSee('Foto bersama')
+            ->assertSee('loading="lazy" decoding="async"', false)
             ->assertSee('--theme-primary: #123456', false)
             ->assertSee('Tonton siaran');
 
@@ -268,6 +360,84 @@ class InvitationEditorTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_image_upload_is_resized_and_rejects_mime_extension_or_size_violations_without_files(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $template = Template::factory()->create(['registry_key' => 'minimalist-elegant']);
+        $invitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+        ]);
+
+        $upload = $this->actingAs($user)
+            ->post(route('invitation.media.upload', $invitation), [
+                'kind' => 'image',
+                'file' => UploadedFile::fake()->image('large.jpg', 3000, 1600),
+            ])
+            ->assertCreated();
+        $path = $upload->json('path');
+        $optimized = getimagesizefromstring(Storage::disk('public')->get($path));
+        $this->assertIsArray($optimized);
+        $this->assertLessThanOrEqual(2400, max($optimized[0], $optimized[1]));
+
+        $this->actingAs($user)
+            ->postJson(route('invitation.media.upload', $invitation), [
+                'kind' => 'image',
+                'file' => UploadedFile::fake()->image('spoof.txt'),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('file');
+        $this->actingAs($user)
+            ->postJson(route('invitation.media.upload', $invitation), [
+                'kind' => 'image',
+                'file' => UploadedFile::fake()->image('too-large.jpg')->size(5121),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('file');
+
+        $this->assertCount(1, Storage::disk('public')->allFiles('invitations/'.$invitation->id.'/media'));
+    }
+
+    public function test_replaced_media_is_deleted_only_when_no_invitation_references_it(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $template = Template::factory()->create(['registry_key' => 'minimalist-elegant']);
+        $invitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+        ]);
+        $otherInvitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+        ]);
+        $oldPath = 'invitations/'.$invitation->id.'/media/old-cover.jpg';
+        $sharedPath = 'invitations/'.$invitation->id.'/media/shared-cover.jpg';
+        $newPath = 'invitations/'.$invitation->id.'/media/new-cover.jpg';
+        Storage::disk('public')->put($oldPath, 'old');
+        Storage::disk('public')->put($sharedPath, 'shared');
+        Storage::disk('public')->put($newPath, 'new');
+        $invitation->contents()->create([
+            'tab' => 'foto-utama',
+            'data' => ['cover_image' => $oldPath],
+        ]);
+        $otherInvitation->contents()->create([
+            'tab' => 'custom-fields',
+            'data' => ['custom_fields' => ['photo' => $sharedPath]],
+        ]);
+
+        $this->actingAs($user)
+            ->putJson(route('invitation.tab.save', [$invitation, 'foto-utama']), [
+                'cover_image' => $newPath,
+            ])
+            ->assertOk();
+
+        Storage::disk('public')->assertMissing($oldPath);
+        Storage::disk('public')->assertExists($sharedPath);
+        Storage::disk('public')->assertExists($newPath);
+    }
+
     public function test_editor_saves_all_public_invitation_sections_with_validated_payloads(): void
     {
         Storage::fake('public');
@@ -349,8 +519,8 @@ class InvitationEditorTest extends TestCase
             ],
             'pengaturan-tampilan' => [
                 'theme' => [
-                    'primary' => '#123456',
-                    'secondary' => '#abcdef',
+                    'primary' => '#6f6658',
+                    'secondary' => '#fffaf2',
                     'font_heading' => 'Playfair Display',
                     'font_body' => 'Poppins',
                 ],
@@ -515,5 +685,80 @@ class InvitationEditorTest extends TestCase
                 ],
             ])
             ->assertJsonValidationErrors('music.youtube_url');
+    }
+
+    public function test_visual_settings_follow_the_template_schema_and_persist_for_preview(): void
+    {
+        $user = User::factory()->create();
+        $template = Template::factory()->create(['registry_key' => 'minimalist-elegant']);
+        UserTemplateAccess::create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'activated_at' => now(),
+        ]);
+        $invitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'status' => 'draft',
+        ]);
+        $visualConfigurations = app(TemplateVisualConfigurationService::class);
+        $schema = $visualConfigurations->configurationForTemplate($template);
+        $invitation->contents()->create([
+            'tab' => 'pengaturan-tampilan',
+            'data' => [
+                'theme' => $visualConfigurations->defaultValues($schema),
+                'visual_schema' => $schema,
+            ],
+        ]);
+        $theme = $visualConfigurations->defaultValues($schema);
+        $theme['primary'] = '#6f6658';
+        $theme['sections']['gallery'] = false;
+        $theme['section_order'] = ['music', 'gallery', 'stories', 'streaming', 'events', 'quote'];
+
+        $this->actingAs($user)
+            ->putJson(route('invitation.tab.save', [$invitation, 'pengaturan-tampilan']), ['theme' => $theme])
+            ->assertOk()
+            ->assertJson(['saved' => true]);
+
+        $savedTheme = $invitation->contents()->where('tab', 'pengaturan-tampilan')->firstOrFail()->data['theme'];
+        $this->assertSame('#6f6658', $savedTheme['primary']);
+        $this->assertFalse($savedTheme['sections']['gallery']);
+        $this->assertSame($theme['section_order'], $savedTheme['section_order']);
+
+        $this->actingAs($user)
+            ->get(route('invitation.preview', $invitation))
+            ->assertOk()
+            ->assertSee('--theme-primary: #6f6658', false)
+            ->assertSee('data-visual-section="gallery" hidden', false)
+            ->assertSee('const visualSectionOrder = ["music","gallery","stories","streaming","events","quote"]', false);
+
+        $theme['primary'] = '#000000';
+        $this->actingAs($user)
+            ->putJson(route('invitation.tab.save', [$invitation, 'pengaturan-tampilan']), ['theme' => $theme])
+            ->assertJsonValidationErrors('theme');
+        $this->assertSame('#6f6658', $invitation->fresh()->contents()->where('tab', 'pengaturan-tampilan')->firstOrFail()->data['theme']['primary']);
+    }
+
+    public function test_editor_only_shows_visual_sections_supported_by_its_template(): void
+    {
+        $user = User::factory()->create();
+        $template = Template::factory()->create(['registry_key' => 'traditional-javanese']);
+        UserTemplateAccess::create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'activated_at' => now(),
+        ]);
+        $invitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('invitation.editor', $invitation))
+            ->assertOk()
+            ->assertSee('name="theme[sections][stories]"', false)
+            ->assertSee('name="theme[sections][countdown]"', false)
+            ->assertDontSee('name="theme[sections][streaming]"', false)
+            ->assertDontSee('name="theme[sections][sections]"', false);
     }
 }

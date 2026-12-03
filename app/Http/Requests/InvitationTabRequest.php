@@ -4,11 +4,13 @@ namespace App\Http\Requests;
 
 use App\Models\Invitation;
 use App\Models\MusicTrack;
+use App\Services\TemplateVisualConfigurationService;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class InvitationTabRequest extends FormRequest
 {
@@ -127,11 +129,27 @@ class InvitationTabRequest extends FormRequest
                 'gift_accounts.*.qris_path' => ['nullable', 'string', 'max:255', $mediaPath],
             ],
             'pengaturan-tampilan' => [
-                'theme' => ['required', 'array'],
-                'theme.primary' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-                'theme.secondary' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-                'theme.font_heading' => ['required', Rule::in(['Cormorant Garamond', 'DM Serif Display', 'Playfair Display'])],
-                'theme.font_body' => ['required', Rule::in(['Inter', 'Lato', 'Montserrat', 'Poppins'])],
+                'theme' => [
+                    'required',
+                    'array',
+                    function (string $attribute, mixed $value, Closure $fail) use ($invitation): void {
+                        if (! is_array($value)) {
+                            return;
+                        }
+
+                        try {
+                            $visualConfigurations = app(TemplateVisualConfigurationService::class);
+                            $configuration = $visualConfigurations->configurationForInvitation($invitation);
+                            $visualConfigurations->validateUserSubmission($invitation, $value, $configuration);
+                        } catch (ValidationException $exception) {
+                            foreach ($exception->errors() as $messages) {
+                                foreach ($messages as $message) {
+                                    $fail($message);
+                                }
+                            }
+                        }
+                    },
+                ],
             ],
             'seo-url' => [
                 'slug' => $base['slug'],

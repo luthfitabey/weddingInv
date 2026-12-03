@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Template;
 use App\Services\DynamicTemplateService;
+use App\Services\TemplateVisualConfigurationService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -95,6 +96,25 @@ class TemplateRequest extends FormRequest
             'components.*.required' => ['sometimes', 'boolean'],
             'components.*.editable' => ['sometimes', 'boolean'],
             'components.*.active' => ['sometimes', 'boolean'],
+            'visual_config' => [
+                'required',
+                'array',
+                function (string $attribute, mixed $value, \Closure $fail) use ($isDynamic): void {
+                    if (! is_array($value)) {
+                        return;
+                    }
+
+                    try {
+                        app(TemplateVisualConfigurationService::class)->validateDefinition($value, ! $isDynamic);
+                    } catch (ValidationException $exception) {
+                        foreach ($exception->errors() as $messages) {
+                            foreach ($messages as $message) {
+                                $fail($message);
+                            }
+                        }
+                    }
+                },
+            ],
         ];
     }
 
@@ -114,5 +134,25 @@ class TemplateRequest extends FormRequest
             'is_popular' => $this->boolean('is_popular'),
             'is_active' => $this->boolean('is_active'),
         ]);
+
+        $visualConfig = $this->input('visual_config');
+        if (is_string($visualConfig)) {
+            $decoded = json_decode($visualConfig, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                $this->merge(['visual_config' => $decoded]);
+            }
+        } elseif ($visualConfig === null || $visualConfig === '') {
+            $visualConfigurations = app(TemplateVisualConfigurationService::class);
+            $registryKey = $this->input('registry_key');
+            if ($template instanceof Template
+                && $sourceType === $template->source_type
+                && is_array($template->visual_config)) {
+                $this->merge(['visual_config' => $template->visual_config]);
+            } elseif ($sourceType === 'dynamic') {
+                $this->merge(['visual_config' => $visualConfigurations->dynamicDefault()]);
+            } elseif (is_string($registryKey) && array_key_exists($registryKey, config('invitation_templates', []))) {
+                $this->merge(['visual_config' => $visualConfigurations->configurationForRegistry($registryKey)]);
+            }
+        }
     }
 }

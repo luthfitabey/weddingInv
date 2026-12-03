@@ -11,17 +11,23 @@ use App\Models\Template;
 use App\Models\User;
 use App\Models\UserPackageSubscription;
 use App\Services\AccessService;
+use App\Services\InvitationImageOptimizer;
+use App\Services\InvitationMediaService;
 use App\Services\InvitationRenderer;
+use App\Services\TemplateVisualConfigurationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
+use Throwable;
 
 class UserInvitationController extends Controller
 {
@@ -39,7 +45,11 @@ class UserInvitationController extends Controller
         return view('mockup.user.invitations', ['invitations' => $invitations]);
     }
 
-    public function create(Request $request, AccessService $access): RedirectResponse
+    public function create(
+        Request $request,
+        AccessService $access,
+        TemplateVisualConfigurationService $visualConfigurations
+    ): RedirectResponse
     {
         $attributes = $request->validate([
             'template_id' => ['nullable', 'integer', 'exists:templates,id'],
@@ -53,7 +63,14 @@ class UserInvitationController extends Controller
             ? $template->currentVersion()->firstOrFail()
             : null;
 
-        return DB::transaction(function () use ($request, $access, $template, $templateVersion, $userId): RedirectResponse {
+        return DB::transaction(function () use (
+            $request,
+            $access,
+            $template,
+            $templateVersion,
+            $visualConfigurations,
+            $userId
+        ): RedirectResponse {
             User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
             $access->claimTemplate($userId, $template);
 
@@ -87,22 +104,37 @@ class UserInvitationController extends Controller
                 'guest_name' => 'Nama Tamu',
                 'template_version_id' => $templateVersion?->id,
             ]);
+            $visualSchema = $visualConfigurations->configurationForTemplate($template);
+            $invitation->contents()->create([
+                'tab' => 'pengaturan-tampilan',
+                'data' => [
+                    'theme' => $visualConfigurations->defaultValues($visualSchema),
+                    'visual_schema' => $visualSchema,
+                ],
+            ]);
 
             return redirect()->route('invitation.editor', $invitation);
         });
     }
 
-    public function editor(Invitation $invitation): View
+    public function editor(
+        Invitation $invitation,
+        TemplateVisualConfigurationService $visualConfigurations
+    ): View
     {
         Gate::authorize('view', $invitation);
+        $invitation->load([
+            'template', 'contents', 'events', 'stories',
+            'galleries', 'music', 'giftAccounts', 'templateVersion',
+        ]);
+        $visualSchema = $visualConfigurations->configurationForInvitation($invitation);
 
         return view('mockup.user.editor', [
-            'invitation' => $invitation->load([
-                'template', 'contents', 'events', 'stories',
-                'galleries', 'music', 'giftAccounts', 'templateVersion',
-            ]),
+            'invitation' => $invitation,
             'editorData' => $invitation->contents->keyBy('tab')->map(fn ($content) => $content->data)->all(),
             'musicLibrary' => $this->musicLibrary($invitation),
+            'visualConfig' => $visualSchema,
+            'visualValues' => $visualConfigurations->editorValues($invitation, $visualSchema),
         ]);
     }
 
@@ -145,23 +177,47 @@ class UserInvitationController extends Controller
         return array_values($tracks);
     }
 
-    public function uploadMedia(Request $request, Invitation $invitation): JsonResponse
+    public function uploadMedia(Request $request, Invitation $invitation, InvitationImageOptimizer $imageOptimizer): JsonResponse
     {
         Gate::authorize('update', $invitation);
         $fileRules = ['required', 'file'];
         if ($request->input('kind') === 'audio') {
             $fileRules[] = 'mimetypes:audio/mpeg,audio/ogg,audio/wav,audio/x-wav';
+            $fileRules[] = 'extensions:mp3,mpga,ogg,oga,wav,wave';
             $fileRules[] = 'max:15360';
         } else {
             $fileRules[] = 'image';
             $fileRules[] = 'mimes:jpg,jpeg,png,webp';
+            $fileRules[] = 'extensions:jpg,jpeg,png,webp';
             $fileRules[] = 'max:5120';
         }
         $attributes = $request->validate([
             'kind' => ['required', 'string', 'in:image,audio'],
             'file' => $fileRules,
         ]);
-        $path = $attributes['file']->store('invitations/'.$invitation->id.'/media', 'public');
+        $file = $attributes['file'];
+        $optimizedImage = $attributes['kind'] === 'image' ? $imageOptimizer->optimize($file) : null;
+        $path = $file->store('invitations/'.$invitation->id.'/media', 'public');
+        if (! is_string($path) || $path === '') {
+            throw new RuntimeException('Media undangan tidak dapat disimpan.');
+        }
+        if ($optimizedImage !== null) {
+            try {
+                if (! Storage::disk('public')->put($path, $optimizedImage)) {
+                    throw new RuntimeException('Gambar hasil optimasi tidak dapat disimpan.');
+                }
+            } catch (Throwable $exception) {
+                try {
+                    if (! Storage::disk('public')->delete($path)) {
+                        Log::warning('Failed invitation image upload left a file that could not be removed.', ['path' => $path]);
+                    }
+                } catch (Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+
+                throw $exception;
+            }
+        }
 
         return response()->json([
             'path' => $path,
@@ -169,13 +225,20 @@ class UserInvitationController extends Controller
         ], 201);
     }
 
-    public function saveTab(InvitationTabRequest $request, Invitation $invitation, string $tab, AccessService $access): JsonResponse
-    {
+    public function saveTab(
+        InvitationTabRequest $request,
+        Invitation $invitation,
+        string $tab,
+        AccessService $access,
+        InvitationMediaService $media,
+        TemplateVisualConfigurationService $visualConfigurations
+    ): JsonResponse {
         Gate::authorize('update', $invitation);
         $previousSlug = $invitation->slug;
         $data = $request->validated();
+        $previousMediaPaths = $media->pathsForTab($invitation, $tab);
 
-        DB::transaction(function () use ($invitation, $tab, $access, $data): void {
+        DB::transaction(function () use ($invitation, $tab, $access, $data, $visualConfigurations): void {
             if ($tab === 'data-utama') {
                 $invitation->fill(array_intersect_key($data, array_flip([
                     'title', 'slug', 'event_type', 'guest_name',
@@ -249,6 +312,15 @@ class UserInvitationController extends Controller
                         $invitation->giftAccounts()->create($account);
                     }
                 }
+                if ($tab === 'pengaturan-tampilan') {
+                    $visualSchema = $visualConfigurations->configurationForInvitation($invitation);
+                    $data['theme'] = $visualConfigurations->validateUserSubmission(
+                        $invitation,
+                        $data['theme'],
+                        $visualSchema
+                    );
+                    $data['visual_schema'] = $visualSchema;
+                }
                 $this->saveContent($invitation, $tab, $data);
             } elseif ($tab === 'rsvp') {
                 $invitation->forceFill([
@@ -261,6 +333,7 @@ class UserInvitationController extends Controller
             }
         });
 
+        $media->deleteUnused($invitation, $previousMediaPaths);
         Cache::forget('invitation.public.'.$previousSlug);
         Cache::forget('invitation.public.'.$invitation->slug);
 
@@ -275,10 +348,67 @@ class UserInvitationController extends Controller
     public function publish(Invitation $invitation): RedirectResponse
     {
         Gate::authorize('publish', $invitation);
+        $this->validatePublishContent($invitation);
         $invitation->update(['status' => InvitationStatus::Published, 'published_at' => now()]);
         Cache::forget('invitation.public.'.$invitation->slug);
 
         return back()->with('success', 'Undangan berhasil dipublikasikan.');
+    }
+
+    private function validatePublishContent(Invitation $invitation): void
+    {
+        if ($invitation->template_version_id) {
+            $version = $invitation->templateVersion;
+            if (! $version) {
+                throw ValidationException::withMessages([
+                    'publish' => 'Versi template tidak tersedia. Hubungi admin sebelum mempublikasikan undangan.',
+                ]);
+            }
+
+            $customContent = $invitation->contents()
+                ->where('tab', 'custom-fields')
+                ->value('data');
+            $savedFields = is_array($customContent) && is_array($customContent['custom_fields'] ?? null)
+                ? $customContent['custom_fields']
+                : [];
+            $missingFields = collect($version->components)
+                ->filter(fn (array $component): bool => ($component['active'] ?? false) && ($component['required'] ?? false))
+                ->filter(fn (array $component): bool => blank(
+                    $savedFields[$component['key']] ?? $component['default'] ?? null
+                ))
+                ->pluck('label')
+                ->all();
+
+            if ($missingFields !== []) {
+                throw ValidationException::withMessages([
+                    'publish' => 'Lengkapi komponen wajib template: '.implode(', ', $missingFields).'.',
+                ]);
+            }
+
+            return;
+        }
+
+        $profileContent = $invitation->contents()
+            ->where('tab', 'profil-pasangan-pengundang')
+            ->value('data');
+        $profile = is_array($profileContent) && is_array($profileContent['couple'] ?? null)
+            ? $profileContent['couple']
+            : [];
+        $coupleNamesAreComplete = count($profile) === 2
+            && ! blank($profile[0]['name'] ?? null)
+            && ! blank($profile[0]['nickname'] ?? null)
+            && ! blank($profile[1]['name'] ?? null)
+            && ! blank($profile[1]['nickname'] ?? null);
+        $event = $invitation->events()->orderBy('sort_order')->first();
+        $eventIsComplete = $event
+            && $event->starts_at
+            && (! blank($event->venue_name) || ! blank($event->address));
+
+        if (! $coupleNamesAreComplete || ! $eventIsComplete) {
+            throw ValidationException::withMessages([
+                'publish' => 'Lengkapi nama dan nama panggilan kedua mempelai serta tanggal, waktu, dan lokasi minimal satu acara sebelum mempublikasikan undangan.',
+            ]);
+        }
     }
 
     public function unpublish(Invitation $invitation): RedirectResponse

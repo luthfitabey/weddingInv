@@ -2,7 +2,7 @@
 
 ## Status ringkas
 
-**Status rilis: belum siap production.** Automated tests lulus dan alur user kini mencakup checkout Snap yang disimulasikan, webhook, pembuatan undangan, tamu, RSVP, dan ucapan. Masih perlu validasi sandbox/live merchant, SMTP, backup/restore, traffic/performance staging, dan beberapa bagian editor yang tetap mockup.
+**Status rilis: belum siap production.** Automated tests lulus dan alur user mencakup checkout Snap yang disimulasikan, webhook, pembuatan undangan, editor database-backed, tamu, RSVP, ucapan, serta kustomisasi visual berbasis schema template. Batch 04.2 verified the local XAMPP MariaDB runtime and basic desktop/mobile browser routes; current `php artisan migrate:status` reports 21/21 migrations `Ran`. Full browser mutations/uploads/RSVP, clean-MySQL migration execution, and production checks remain outstanding. Gallery images in the existing demo record currently return HTTP 403 because its stored placeholder paths do not exist on the public storage disk.
 
 ## Matriks fitur
 
@@ -13,14 +13,15 @@ Status berdasarkan implementasi dan test saat ini; `Partial` berarti sebagian al
 | Public website, CMS pages, catalogue | Complete | Data CMS/template dari DB; homepage diuji |
 | Authentication, profile, email verification | Complete | Laravel session/password broker; tests registrasi/login/reset/verification/profile |
 | User dashboard | Partial | Fitur undangan/order/profile tersedia; landing dashboard role masih generik |
-| Invitation editor | Partial | Data utama dan lokasi acara tersimpan ke database dan ditampilkan di undangan publik; tab lain masih mockup dan tidak autosave |
+| Invitation editor | Partial | Legacy tabs, dynamic editable fields, media/music, autosave, draft preview, publishing, RSVP/wishes, and sharing are connected; publishing validates required content. JPEG/PNG/WebP optimization and safe cleanup are covered by tests. Browser checked all 16 tabs and owner preview, but did not submit changes/uploads. Visual customization is schema-driven and backend-validated; browser live preview interactions were checked with saves aborted, not persisted. No general media-count/upload-size entitlement fields exist. |
+| Template visual customization | Partial | Five static template schemas expose supported colors, fonts, cover options, decorations, and sections; dynamic templates expose colors/fonts only. Schema snapshots preserve existing invitations. Automated validation and editor tests pass; persisted browser save and full-template visual review remain outstanding. |
 | Template registry dan lima template | Complete | Registry key allowlist, renderer bersama, test render 5 template |
 | Guest management dan personal token | Complete | CRUD/ownership, spreadsheet, QR, visit tracking, check-in diuji |
 | RSVP dan wishes | Complete | Token per undangan, rate limit, moderation, rekap/export dan escaping diuji |
 | QR/check-in | Complete | QR SVG lokal, check-in token dan duplikasi diuji |
 | Checkout/Midtrans Snap | Partial | Snap request server-side dan alur webhook diuji dengan HTTP fake; belum dites terhadap akun sandbox/live merchant |
 | Premium subscription | Partial (feature tests) | Pending/active/expired/cancelled, verified payment, same-package renewal, duration, dan expiry command diuji; recurring billing/user cancellation tidak didukung |
-| Package quotas | Partial (feature tests) | Invitation/template quota dipertahankan; guest/gallery quota aktif diuji per invitation; capability fitur paket belum terpetakan dari label |
+| Package quotas | Partial (feature tests) | Invitation/template quota dipertahankan; guest/gallery quota aktif diuji per invitation. Gallery quota is checked when saving gallery records; there is no package entitlement for general media count or upload size. |
 | Webhook/revenue ledger | Complete (code/tests) | Signature, nominal exact, idempotency, fraud challenge/accept, paid status monotonic diuji; tetap perlu sandbox verification |
 | Manual payment | Complete | Bukti privat, owner/admin access, single verification dan ledger diuji |
 | Admin dashboard/user/templates/packages/vouchers/orders/CMS | Complete (feature tests) | Query DB, permission, transaksi/manual verification, settings/CMS diuji |
@@ -31,11 +32,21 @@ Status berdasarkan implementasi dan test saat ini; `Partial` berarti sebagian al
 | Production backup/recovery | Not implemented | Runbook tersedia; belum ada automated backup provider/job atau restore evidence |
 | Production deployment/monitoring | Partial | Checklist tersedia; production environment dan monitoring belum dikonfigurasi |
 
+## Batch 04.2 runtime verification
+
+The local database initially refused connections because no MySQL/MariaDB process or listener was running. XAMPP MariaDB 10.4.32 and the existing `weddinginv` datadir are installed; while auditing, the XAMPP Control Panel-managed server became available. Database settings in `.env` and `config/database.php` agree. The latest `php artisan migrate:status` reports 21/21 migrations `Ran`; no migration was executed during the latest verification. Critical tables use InnoDB. MariaDB exposes Laravel JSON columns as `LONGTEXT` (the MariaDB JSON alias). The manual second-start attempt reported InnoDB `ibdata1` not writable, so only one XAMPP-managed process should use this datadir; permissions were not changed.
+
+Browser checked demo login, dashboard, template catalogue/library, invitation list, all 16 editor tabs, preview, guest/RSVP/wishes dashboards, cover opening, countdown, and a published public invitation (HTTP 200). The existing draft public slug returns 404. At CSS viewport widths 1440, 768, and 390, editor/public document metrics showed no horizontal overflow. A mobile-nav stacking issue that blocked the hamburger after opening the sidebar was fixed; open/close and editor-tab selection were verified at 390 CSS px. Screenshot captures for dashboard, editor, preview, template catalogue, public desktop, and public mobile were generated in-session; screenshot framing is limited by the attached browser viewport. No invitation/business fields, status, uploads, RSVP, or wishes were changed.
+
+The demo published invitation's four gallery rows use `mockup-assets/pattern.svg`, which exists in `public/mockup-assets` but not `storage/app/public`; `/storage/mockup-assets/pattern.svg` returns 403. The public page has no audio player and the sample has no guest token, so audio playback and RSVP submission were not browser-verified. Upload/autosave persistence was not exercised in the browser. The browser check is not a clean-database migration test or production sign-off.
+
 ## End-to-end and automated tests
 
-`php artisan test` memakai SQLite in-memory (`phpunit.xml`) dan aman dari MySQL `.env`. Test feature mencakup registrasi/verifikasi/login, checkout Snap fake, webhook/idempotency/ledger, penyimpanan data utama dan lokasi editor hingga render acara publik, invitation publish, personal guest link, RSVP/wishes/rekap, admin, accounting, super-admin, authorization, file privacy dan exports. Browser-based E2E framework/live-provider tests tidak dikonfigurasi; integrated Laravel feature flow bukan bukti browser/live payment.
+`php artisan test` memakai SQLite in-memory (`phpunit.xml`) dan aman dari database `.env`. Test feature mencakup registrasi/verifikasi/login, checkout Snap fake, webhook/idempotency/ledger, seluruh tab editor, database persistence, media/music, dynamic templates, publish validation, invitation preview/public rendering, personal guest link, RSVP/wishes/rekap, admin, accounting, super-admin, authorization, file privacy dan exports. Latest suite: 131 tests dan 1,101 assertions lulus; runner melaporkan satu risky test (`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`) karena output buffer tetap terbuka, meski 7 assertion pada test tersebut lulus. Browser checks terbatas pada data dan interaksi yang disebut di atas, bukan pengganti browser write-flow atau live-payment tests.
 
-Hasil suite akhir dan pemeriksaan lint/build dicatat di `docs/DEVELOPMENT_PROGRESS.md`. Migration schema dan seluruh route diuji/diinventarisasi sesuai catatan progress; database MySQL lokal tidak tersedia untuk verifikasi migrasi langsung.
+Batch 05 visual customization automated checks: `InvitationEditorTest` and `DynamicTemplateManagementTest` cover template-specific schemas, validation, snapshots, and rendering. The complete suite passes. Pint checks the changed PHP files, `node --check` passes for `resources/js/app.js` and `vite.config.js`, Blade view compilation succeeds, and `git diff --check` passes. Visual live preview was inspected at 1440/768/390 CSS px; browser PUTs were deliberately aborted, so persisted visual changes were not verified in browser.
+
+Hasil suite akhir dan pemeriksaan lint/build dicatat di `docs/DEVELOPMENT_PROGRESS.md`. Database MariaDB lokal tersedia dan seluruh migration tercatat `Ran`, tetapi eksekusi migrasi pada database bersih belum diverifikasi.
 
 ## Security audit
 
@@ -46,7 +57,7 @@ Hasil suite akhir dan pemeriksaan lint/build dicatat di `docs/DEVELOPMENT_PROGRE
 | CSRF | Route mutasi memakai middleware `web`; hanya `POST /webhooks/midtrans` dikecualikan dan diverifikasi dengan signature gateway. |
 | IDOR | Invitation/order di-check berdasarkan pemilik; guest token dibatasi ke invitation. Feature tests menguji lintas-owner. |
 | Mass assignment | Controller memvalidasi atribut; model menggunakan fillable. Role tidak diambil dari form profil. |
-| File upload | Validasi MIME/ekstensi dan ukuran diterapkan; bukti payment/finance di disk privat, gambar CMS/profile di public disk. Web server tidak boleh expose `storage/app/private`. |
+| File upload | Invitation image MIME/extension validation and 5 MB image / 15 MB audio limits are enforced. Supported JPEG/PNG/WebP may be resized to a 2,400 px maximum edge and re-encoded only when smaller; existing image bytes are kept when optimization is unsupported/not beneficial. Replaced invitation media is removed only after reference checks. Finance evidence remains on private storage; web server must not expose `storage/app/private`. |
 | Privilege escalation | Role/permission middleware, protection super-admin, dan assignment policy diuji. Bootstrap operator menggunakan prompt password tersembunyi. |
 | Session/password | Password memakai Laravel `hashed`; session cookie HttpOnly/SameSite dan secure default production. Set `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, HTTPS di production. |
 | Webhook spoof/replay | Signature SHA-512 + `hash_equals`, amount exact, row locking, idempotency key dan duplicate notifications diuji. `capture` hanya sukses dengan fraud accept. |
@@ -61,7 +72,7 @@ Scan source bersifat statis dan bukan penetration test. Belum ada live review re
 - Daftar user, orders, tamu, RSVP, wishes, CMS, journals, withdrawals, dan transaksi memakai pagination.
 - Katalog/CMS memakai cache dengan invalidasi saat konten berubah; query templates/packages eager-load relations.
 - Indexes tersedia untuk foreign keys, status, token, email/slug/invoice, ledger date/status, dan kategori RSVP.
-- Asset build berhasil; belum ada image resize/CDN pipeline.
+- Invitation image resize/compression and lazy loading are implemented; CDN, thumbnails, responsive `srcset` variants, and a cross-module image pipeline are not implemented. Local MariaDB runtime and selected browser routes were verified in Batch 04.2; clean-MySQL migration execution, concurrency/performance, and full browser write flows remain unverified.
 - Search wildcard `%query%` dan agregasi dashboard/ledger dapat menjadi bottleneck bila data tumbuh; belum ada profiler/production dataset untuk menyatakan query plans optimal. Ukur `EXPLAIN`, latency, dan query count di staging sebelum penambahan index/refactor.
 - `QUEUE_CONNECTION=sync` adalah contoh default; jalankan worker hanya bila driver queue production dikonfigurasi.
 
@@ -86,7 +97,7 @@ Scan source bersifat statis dan bukan penetration test. Belum ada live review re
 
 ## Route inventory
 
-`php artisan route:list --except-vendor` adalah daftar authoritative. Audit menghitung 160 route pada `APP_ENV=production` dan 212 pada `local`; additional mockup routes dimuat hanya di local. Route groups:
+`php artisan route:list --except-vendor` adalah daftar authoritative. Audit menghitung 160 route pada `APP_ENV=production` dan 212 pada `local`; additional mockup routes dimuat hanya di local. Latest migration status: 21/21 `Ran`, including `2026_12_03_080000_add_visual_config_to_templates.php`; no fresh-database migration execution was performed. Route groups:
 
 - Public/health: `/`, `/templates`, `/pricing`, `/portfolio`, `/faq`, `/contact`, `/pages/*`, `/terms`, `/privacy`, `/up`, `/robots.txt`, `/sitemap.xml`.
 - Auth/profile: `/login`, `/register`, `/forgot-password`, `/reset-password/*`, `/email/verify*`, `/profile*`, `/dashboard*`.
@@ -112,7 +123,7 @@ Configure as needed from `.env.example`; values are never stored in docs:
 
 ## Release decision
 
-**Not production-ready yet.** Before release: complete all editor tabs, run a real Midtrans sandbox transaction with a reachable HTTPS webhook, verify SMTP/queue behavior, test database concurrency on the target engine, set up and restore-test backups, configure TLS/reverse proxy/log monitoring, and profile staging workloads. Production mode must only be enabled with production Midtrans credentials.
+**Not production-ready yet.** Before release: complete remaining editor media/layout controls and browser verification, run a real Midtrans sandbox transaction with a reachable HTTPS webhook, verify SMTP/queue behavior, test database concurrency on the target engine, set up and restore-test backups, configure TLS/reverse proxy/log monitoring, and profile staging workloads. Production mode must only be enabled with production Midtrans credentials.
 
 ## Batch 02 — Commerce Completion
 

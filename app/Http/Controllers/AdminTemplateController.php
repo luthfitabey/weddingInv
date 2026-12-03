@@ -8,6 +8,9 @@ use App\Models\Template;
 use App\Models\TemplateCategory;
 use App\Services\DynamicTemplateRenderer;
 use App\Services\DynamicTemplateService;
+use App\Services\InvitationRenderer;
+use App\Services\TemplateVisualConfigurationService;
+use Database\Factories\InvitationPreviewFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +21,7 @@ use Throwable;
 
 class AdminTemplateController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TemplateVisualConfigurationService $visualConfigurations): View
     {
         $templates = Template::query()->with(['category', 'currentVersion'])
             ->withCount(['versions', 'invitations'])
@@ -30,8 +33,36 @@ class AdminTemplateController extends Controller
             : null;
 
         $showForm = $editing !== null || $request->boolean('create') || $request->session()->has('errors');
+        $oldVisualConfig = $request->session()->getOldInput('visual_config');
+        if (is_array($oldVisualConfig)) {
+            $visualConfigJson = json_encode($oldVisualConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        } elseif (is_string($oldVisualConfig)) {
+            $visualConfigJson = $oldVisualConfig;
+        } elseif ($editing) {
+            $visualConfigJson = json_encode($visualConfigurations->configurationForTemplate($editing), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        } elseif ($request->session()->getOldInput('source_type') === 'dynamic') {
+            $visualConfigJson = json_encode($visualConfigurations->dynamicDefault(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        } else {
+            $registryKey = $request->session()->getOldInput('registry_key', 'minimalist-elegant');
+            $visualConfigJson = json_encode(
+                $visualConfigurations->configurationForRegistry((string) $registryKey),
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+            );
+        }
+        $dynamicVisualConfigJson = json_encode($visualConfigurations->dynamicDefault(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $registryVisualConfigs = collect(config('invitation_templates'))
+            ->map(fn (array $definition): string => base64_encode(json_encode($definition['visual'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)))
+            ->all();
 
-        return view('admin.templates.index', compact('templates', 'categories', 'editing', 'showForm'));
+        return view('admin.templates.index', compact(
+            'templates',
+            'categories',
+            'editing',
+            'showForm',
+            'visualConfigJson',
+            'dynamicVisualConfigJson',
+            'registryVisualConfigs'
+        ));
     }
 
     public function edit(Template $template): RedirectResponse
@@ -195,17 +226,33 @@ class AdminTemplateController extends Controller
         return back()->with('success', 'Template berhasil dipublikasikan.');
     }
 
-    public function preview(Template $template, DynamicTemplateService $dynamicTemplates, DynamicTemplateRenderer $renderer): View|RedirectResponse
-    {
+    public function preview(
+        Template $template,
+        DynamicTemplateService $dynamicTemplates,
+        DynamicTemplateRenderer $renderer,
+        InvitationRenderer $invitationRenderer,
+        TemplateVisualConfigurationService $visualConfigurations
+    ): View|RedirectResponse {
+        $visualSchema = $visualConfigurations->configurationForTemplate($template);
+        $visualTheme = $visualConfigurations->defaultValues($visualSchema);
         if ($template->source_type !== 'dynamic') {
-            return redirect()->route('public.template.preview', $template->registry_key);
+            return $invitationRenderer->render($template->registry_key, array_merge(
+                InvitationPreviewFactory::make($template->registry_key),
+                ['theme' => $visualTheme, 'visual_config' => $visualSchema]
+            ));
         }
 
         $version = $template->currentVersion()->firstOrFail();
 
         return $renderer->render(
             $version,
-            ['title' => $template->name, 'description' => $template->short_description, 'preview_mode' => true],
+            [
+                'title' => $template->name,
+                'description' => $template->short_description,
+                'preview_mode' => true,
+                'theme' => $visualTheme,
+                'visual_config' => $visualSchema,
+            ],
             $dynamicTemplates->defaultValues($version->components),
             0
         );

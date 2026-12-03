@@ -76,6 +76,7 @@ class DynamicTemplateManagementTest extends TestCase
         $this->assertSame($category->id, $template->category_id);
         $this->assertSame(3, $template->usage_quota);
         $this->assertTrue($template->is_active);
+        $this->assertSame('#9d8663', $template->visual_config['settings']['primary']['default']);
         Storage::disk('public')->assertExists($template->thumbnail_path);
         Storage::disk('public')->assertExists($template->preview_path);
 
@@ -125,6 +126,11 @@ BLADE;
         $this->assertNotNull($version);
         $this->assertSame('dynamic', $template->source_type);
         $this->assertNull($template->registry_key);
+        $this->assertSame([], $template->visual_config['sections']);
+        $this->assertSame(
+            ['primary', 'secondary', 'accent', 'font_heading', 'font_body'],
+            array_keys($template->visual_config['settings'])
+        );
         $this->assertFalse($template->is_active);
         $this->assertSame(['bride_name', 'fixed_note'], array_column($version->components, 'key'));
         $this->assertSame('text', $version->components[0]['type']);
@@ -200,6 +206,12 @@ BLADE;
             ->assertSee('name="custom_fields[bride_name]"', false)
             ->assertDontSee('name="custom_fields[fixed_note]"', false)
             ->assertSee('Terkunci oleh admin');
+
+        $this->actingAs($user)
+            ->from(route('invitation.editor', $invitation))
+            ->post(route('invitation.publish', $invitation))
+            ->assertRedirect(route('invitation.editor', $invitation))
+            ->assertSessionHasErrors('publish');
 
         $this->put(route('invitation.tab.save', [$invitation, 'custom-fields']), [
             'custom_fields' => ['bride_name' => 'Nadia'],

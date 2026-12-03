@@ -12,10 +12,10 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="{{ asset('css/invitation.css') }}" rel="stylesheet">
 </head>
-<body class="invitation-body {{ $templateClass }} @if($invitation['preview_mode'])invitation-preview @endif" style="--theme-primary: {{ $invitation['theme']['primary'] }}; --theme-secondary: {{ $invitation['theme']['secondary'] }}; --font-heading: '{{ $invitation['theme']['font_heading'] }}'; --font-body: '{{ $invitation['theme']['font_body'] }}';">
+<body class="invitation-body {{ $templateClass }} cover-layout-{{ \Illuminate\Support\Str::slug($invitation['theme']['cover_layout'] ?? 'centered') }} @if($invitation['preview_mode'])invitation-preview @endif @if(!($invitation['theme']['decorations'] ?? true))decorations-disabled @endif" style="--theme-primary: {{ $invitation['theme']['primary'] }}; --theme-secondary: {{ $invitation['theme']['secondary'] }}; --theme-accent: {{ $invitation['theme']['accent'] ?? $invitation['theme']['primary'] }}; --font-heading: '{{ $invitation['theme']['font_heading'] }}'; --font-body: '{{ $invitation['theme']['font_body'] }}';">
 <div class="invitation-cover" id="cover">
     @if($invitation['cover_image'])
-        <img class="invitation-cover-image" src="{{ $invitation['cover_image'] }}" alt="">
+        <img class="invitation-cover-image" src="{{ $invitation['cover_image'] }}" alt="" fetchpriority="high">
     @endif
     <div class="cover-inner">
         <div class="cover-ornament"></div>
@@ -40,7 +40,7 @@
 <main class="invitation-main" id="invitationMain" aria-hidden="{{ $invitation['preview_mode'] ? 'false' : 'true' }}">
     <section class="invitation-section invitation-cover-page" aria-labelledby="invitationCoverTitle">
         @if($invitation['cover_image'])
-            <img class="invitation-cover-page-image" src="{{ $invitation['cover_image'] }}" alt="">
+            <img class="invitation-cover-page-image" src="{{ $invitation['cover_image'] }}" alt="" loading="lazy" decoding="async">
         @endif
         <div class="invitation-cover-page-content">
             <p class="section-kicker">{{ $invitation['event_type'] }}</p>
@@ -53,7 +53,7 @@
             <p class="cover-page-date">{{ $invitation['events'][0]['starts_at'] ?? 'Tanggal dan waktu akan diumumkan' }}</p>
             @if(!empty($invitation['events'][0]['starts_at_iso']))
                 <p class="section-kicker">Menuju hari bahagia</p>
-                <div class="countdown-grid cover-countdown-grid" id="countdown" data-countdown="{{ $invitation['events'][0]['starts_at_iso'] }}">
+                <div class="countdown-grid cover-countdown-grid" id="countdown" data-countdown="{{ $invitation['events'][0]['starts_at_iso'] }}" data-visual-countdown @if(!($invitation['sections']['countdown'] ?? true))hidden @endif>
                     @foreach(['hari' => 'Hari', 'jam' => 'Jam', 'menit' => 'Menit', 'detik' => 'Detik'] as $unit => $label)
                         <div><strong data-unit="{{ $unit }}">00</strong><span>{{ $label }}</span></div>
                     @endforeach
@@ -68,7 +68,7 @@
     </section>
 
     @if(!empty($invitation['quote']['quote']))
-    <section class="invitation-section quote-section">
+    <section class="invitation-section quote-section" data-visual-section="quote" @if(!($invitation['sections']['quote'] ?? true))hidden @endif>
         <blockquote>{{ $invitation['quote']['quote'] }}</blockquote>
         @if(!empty($invitation['quote']['quote_author']))<p>{{ $invitation['quote']['quote_author'] }}</p>@endif
     </section>
@@ -86,7 +86,7 @@
                 <article class="couple-card">
                     <div class="couple-photo">
                         @if(!empty($couple['photo']))
-                            <img src="{{ $couple['photo'] }}" alt="{{ $couple['name'] }}">
+                            <img src="{{ $couple['photo'] }}" alt="{{ $couple['name'] }}" loading="lazy" decoding="async">
                         @else
                             <span>{{ strtoupper(substr($couple['nickname'], 0, 1)) }}</span>
                         @endif
@@ -115,7 +115,7 @@
     @endif
 
     @if(count($invitation['events']))
-    <section class="invitation-section event-section">
+    <section class="invitation-section event-section" data-visual-section="events" @if(!($invitation['sections']['events'] ?? true))hidden @endif>
         <p class="section-kicker">Acara Pernikahan</p>
         <h2>{{ $invitation['details']['schedule_title'] ?? 'Rangkaian Acara' }}</h2>
         @if(!empty($invitation['details']['additional_information']))
@@ -138,13 +138,13 @@
     @endif
 
     @if(!empty($invitation['streaming']['streaming_url']))
-    <section class="invitation-section streaming-section">
+    <section class="invitation-section streaming-section" data-visual-section="streaming" @if(!($invitation['sections']['streaming'] ?? true))hidden @endif>
         <p class="section-kicker">Saksikan Secara Langsung</p>
         <a class="outline-action" href="{{ $invitation['streaming']['streaming_url'] }}" target="_blank" rel="noopener noreferrer">{{ ($invitation['streaming']['streaming_label'] ?? null) ?: 'Buka Live Streaming' }}</a>
     </section>
     @endif
 
-    <section class="invitation-section story-section">
+    <section class="invitation-section story-section" data-visual-section="stories" @if(!($invitation['sections']['stories'] ?? true))hidden @endif>
         <p class="section-kicker">Perjalanan Kami</p>
         <h2>Cerita Cinta</h2>
         <div class="story-grid">
@@ -152,7 +152,7 @@
                 <article>
                     <div class="story-image">
                         @if(!empty($story['image']))
-                            <img src="{{ $story['image'] }}" alt="{{ $story['title'] }}">
+                            <img src="{{ $story['image'] }}" alt="{{ $story['title'] }}" loading="lazy" decoding="async">
                         @else
                             <span>{{ substr((string) ($story['date_label'] ?? ''), 0, 4) }}</span>
                         @endif
@@ -165,18 +165,18 @@
         </div>
     </section>
 
-    <section class="invitation-section gallery-section">
+    <section class="invitation-section gallery-section" data-visual-section="gallery" @if(!($invitation['sections']['gallery'] ?? true))hidden @endif>
         <p class="section-kicker">Galeri</p>
         <h2>Momen Terindah</h2>
         <div class="gallery-grid">
             @foreach($invitation['gallery'] as $photo)
-                <figure><img src="{{ $photo['path'] }}" alt="{{ $photo['caption'] }}"><figcaption>{{ $photo['caption'] }}</figcaption></figure>
+                <figure><img src="{{ $photo['path'] }}" alt="{{ $photo['caption'] }}" loading="lazy" decoding="async"><figcaption>{{ $photo['caption'] }}</figcaption></figure>
             @endforeach
         </div>
     </section>
 
-    @if(!empty($invitation['music']['youtube_embed_url']))
-    <section class="invitation-section music-section">
+    @if(($invitation['sections']['music'] ?? true) && !empty($invitation['music']['youtube_embed_url']))
+    <section class="invitation-section music-section" data-visual-section="music" @if(!($invitation['sections']['music'] ?? true))hidden @endif>
         <p class="section-kicker">Musik dari YouTube</p>
         @if(!empty($invitation['music']['title']))<h2>{{ $invitation['music']['title'] }}</h2>@endif
         <iframe class="youtube-music-player" src="{{ $invitation['music']['youtube_embed_url'] }}" data-autoplay="{{ $invitation['music']['autoplay'] ? 'true' : 'false' }}" title="Pemutar musik YouTube" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
@@ -243,7 +243,7 @@
                     <span>{{ $account['provider_name'] }}</span>
                     <strong>{{ $account['account_number'] }}</strong>
                     <small>a.n. {{ $account['account_name'] }}</small>
-                    @if($account['type'] === 'qris' && $account['qris_path'])<img class="qris-image" src="{{ $account['qris_path'] }}" alt="QRIS {{ $account['provider_name'] }}">@endif
+                    @if($account['type'] === 'qris' && $account['qris_path'])<img class="qris-image" src="{{ $account['qris_path'] }}" alt="QRIS {{ $account['provider_name'] }}" loading="lazy" decoding="async">@endif
                     @if($account['account_number'] !== '-')<button type="button" class="copy-account" data-copy="{{ $account['account_number'] }}">Salin Nomor</button>@endif
                 </article>
             @endforeach
@@ -261,7 +261,7 @@
     </section>
 </main>
 
-@if(!empty($invitation['music']['path']))
+@if(($invitation['sections']['music'] ?? true) && !empty($invitation['music']['path']))
 <audio id="backgroundAudio" preload="none" data-autoplay="{{ $invitation['music']['autoplay'] ? 'true' : 'false' }}" aria-hidden="true" tabindex="-1">
     <source src="{{ $invitation['music']['path'] }}">
 </audio>
@@ -272,6 +272,32 @@
 const backgroundAudio = document.getElementById('backgroundAudio');
 const youtubeMusicPlayer = document.querySelector('.youtube-music-player');
 const musicToggle = document.getElementById('musicToggle');
+const visualSections = @json($invitation['theme']['sections'] ?? []);
+const visualSectionOrder = @json($invitation['theme']['section_order'] ?? []);
+
+Object.entries(visualSections).forEach(([key, enabled]) => {
+    const section = document.querySelector(`[data-visual-section="${key}"]`);
+    if (section) section.hidden = !enabled;
+    if (key === 'countdown') {
+        const countdownSection = document.querySelector('[data-visual-countdown]');
+        if (countdownSection) countdownSection.hidden = !enabled;
+    }
+});
+
+const orderedSections = visualSectionOrder
+    .map((key) => document.querySelector(`[data-visual-section="${key}"]`))
+    .filter(Boolean);
+const originalSlots = [...orderedSections].sort((first, second) => (
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+));
+const sectionAnchors = originalSlots.map((section) => {
+    const anchor = document.createComment('visual section order');
+    section.replaceWith(anchor);
+    return anchor;
+});
+orderedSections.forEach((section, index) => {
+    if (sectionAnchors[index]) sectionAnchors[index].replaceWith(section);
+});
 
 function startInvitationMusic() {
     if (backgroundAudio && backgroundAudio.dataset.autoplay === 'true') {

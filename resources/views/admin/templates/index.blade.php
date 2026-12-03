@@ -26,7 +26,7 @@
                     <div class="row">
                         <div class="col-md-6">
                             <label>Sumber desain
-                                <select id="templateSourceType" name="source_type" class="form-control">
+                                <select id="templateSourceType" name="source_type" class="form-control" data-dynamic-visual-config="{{ base64_encode($dynamicVisualConfigJson) }}">
                                     <option value="registry" @selected(old('source_type', $editing?->source_type ?? 'registry') === 'registry')>Template bawaan</option>
                                     <option value="dynamic" @selected(old('source_type', $editing?->source_type) === 'dynamic')>Upload .blade.php (markup aman)</option>
                                 </select>
@@ -51,7 +51,7 @@
                         <div class="col-md-6 mt-2" id="registryTemplateFields">
                             <label>Registry Key<select id="registryKey" name="registry_key" class="form-control">
                                 @foreach(config('invitation_templates') as $key => $definition)
-                                    <option value="{{ $key }}" @selected(old('registry_key', $editing?->registry_key) === $key)>{{ $definition['name'] }}</option>
+                                    <option value="{{ $key }}" data-visual-config="{{ $registryVisualConfigs[$key] }}" @selected(old('registry_key', $editing?->registry_key) === $key)>{{ $definition['name'] }}</option>
                                 @endforeach
                             </select></label>
                         </div>
@@ -87,6 +87,11 @@
                         <div class="col-12 mt-2">
                             <label>Deskripsi<textarea name="description" class="form-control" rows="3">{{ old('description', $editing?->description) }}</textarea></label>
                             <label>Deskripsi Singkat<textarea name="short_description" class="form-control" rows="2">{{ old('short_description', $editing?->short_description) }}</textarea></label>
+                        </div>
+                        <div class="col-12 mt-3">
+                            <label for="visualConfigEditor">Konfigurasi visual template (JSON)</label>
+                            <textarea id="visualConfigEditor" name="visual_config" class="form-control font-monospace" rows="18" required>{{ $visualConfigJson }}</textarea>
+                            <small class="form-text text-muted">Atur hanya key visual yang didukung aplikasi: warna, font, layout cover, dekorasi, section bersama, dan urutannya. Opsi ini tidak menerima CSS/HTML; template dinamis mendukung warna dan tipografi tanpa section ordering.</small>
                         </div>
                         <div class="col-md-6 mt-2">
                             <label>Thumbnail (JPG/PNG/WebP, maks. 2 MB)<input name="thumbnail" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp"></label>
@@ -150,7 +155,7 @@
                                 @if($template->source_type === 'dynamic')
                                     <a class="btn btn-xs btn-outline-admin" href="{{ $template->is_active ? route('public.template.dynamic-preview', $template->slug) : route('admin.templates.preview', $template) }}" target="_blank" rel="noopener">Preview</a>
                                 @elseif($template->registry_key && array_key_exists($template->registry_key, config('invitation_templates', [])))
-                                    <a class="btn btn-xs btn-outline-admin" href="{{ route('public.template.preview', $template->registry_key) }}" target="_blank" rel="noopener">Preview</a>
+                                    <a class="btn btn-xs btn-outline-admin" href="{{ route('admin.templates.preview', $template) }}" target="_blank" rel="noopener">Preview</a>
                                 @endif
                                 <form class="d-inline" method="POST" action="{{ route('admin.templates.duplicate', $template) }}">@csrf<button class="btn btn-xs btn-outline-admin" type="submit">Duplikat</button></form>
                                 @if($template->publication_status !== 'published')
@@ -207,7 +212,21 @@
     const dynamicFields = document.getElementById('dynamicTemplateFields');
     const sourceFile = document.querySelector('[name="source_blade"]');
     const publicationStatus = document.getElementById('templatePublicationStatus');
+    const visualConfig = document.getElementById('visualConfigEditor');
     const initialSourceType = sourceType.value;
+    let automaticVisualConfig = visualConfig.value;
+
+    const selectedVisualConfig = () => sourceType.value === 'dynamic'
+        ? sourceType.dataset.dynamicVisualConfig
+        : registryKey.selectedOptions[0]?.dataset.visualConfig;
+
+    const updateVisualConfig = () => {
+        if (visualConfig.value !== automaticVisualConfig) return;
+        const encoded = selectedVisualConfig();
+        if (!encoded) return;
+        visualConfig.value = atob(encoded);
+        automaticVisualConfig = visualConfig.value;
+    };
 
     const updateSourceFields = () => {
         const dynamic = sourceType.value === 'dynamic';
@@ -223,8 +242,10 @@
         } else if (initialSourceType !== sourceType.value && sourceType.value === 'dynamic') {
             publicationStatus.value = 'draft';
         }
+        updateVisualConfig();
         updateSourceFields();
     });
+    registryKey.addEventListener('change', updateVisualConfig);
     updateSourceFields();
 })();
 </script>

@@ -10,7 +10,7 @@
     $location = $editorData['lokasi'] ?? [];
     $rsvp = $editorData['rsvp'] ?? [];
     $wishes = $editorData['ucapan'] ?? [];
-    $theme = $editorData['pengaturan-tampilan']['theme'] ?? [
+    $theme = $visualValues ?? $editorData['pengaturan-tampilan']['theme'] ?? [
         'primary' => '#b08d57',
         'secondary' => '#f4efe5',
         'font_heading' => 'Cormorant Garamond',
@@ -47,6 +47,12 @@
         @if($invitation->status->value === 'published')
             <a class="btn btn-dashboard-outline" href="{{ route('invitation.public', $invitation->slug) }}" target="_blank" rel="noopener">Buka publik</a>
             <form method="POST" action="{{ route('invitation.unpublish', $invitation) }}">@csrf<button class="btn btn-dashboard-outline" type="submit">Jadikan draf</button></form>
+            <div class="published-invitation-share" aria-label="Bagikan undangan">
+                <input class="form-control" type="url" value="{{ route('invitation.public', $invitation->slug) }}" aria-label="Link undangan publik" readonly>
+                <button class="btn btn-dashboard-outline" type="button" data-copy-link="{{ route('invitation.public', $invitation->slug) }}">Salin link</button>
+                <a class="btn btn-dashboard-outline" href="https://wa.me/?text={{ rawurlencode('Lihat undangan kami: '.route('invitation.public', $invitation->slug)) }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                <span data-share-status role="status" aria-live="polite"></span>
+            </div>
         @else
             <form method="POST" action="{{ route('invitation.publish', $invitation) }}" data-publish-form>
                 @csrf
@@ -156,7 +162,7 @@
                 <h2>Kisah cinta</h2><p>Tambahkan momen penting perjalanan kalian. Maksimal 30 bagian.</p>
                 <div data-row-list="stories" data-next-index="{{ $stories->count() }}">
                     @foreach($stories as $index => $story)
-                        <fieldset class="editor-fieldset editor-repeat-row"><legend>Momen {{ $index + 1 }}</legend><button class="editor-remove-row" type="button" data-remove-row aria-label="Hapus momen">Hapus</button>
+                        <fieldset class="editor-fieldset editor-repeat-row"><legend>Momen {{ $index + 1 }}</legend><div class="editor-row-actions"><button type="button" data-move-row="up" aria-label="Pindahkan momen ke atas"><i class="bi bi-arrow-up" aria-hidden="true"></i></button><button type="button" data-move-row="down" aria-label="Pindahkan momen ke bawah"><i class="bi bi-arrow-down" aria-hidden="true"></i></button><button class="editor-remove-row" type="button" data-remove-row aria-label="Hapus momen">Hapus</button></div>
                             <label>Judul<input class="form-control" name="stories[{{ $index }}][title]" value="{{ $story->title }}" maxlength="150" required></label>
                             <label>Tanggal / periode<input class="form-control" name="stories[{{ $index }}][date_label]" value="{{ $story->date_label }}" maxlength="100" placeholder="Contoh: Januari 2024"></label>
                             <label>Cerita<textarea class="form-control" name="stories[{{ $index }}][body]" rows="3" maxlength="3000" required>{{ $story->body }}</textarea></label>
@@ -167,7 +173,7 @@
                     @endforeach
                 </div>
                 <button class="btn btn-dashboard-outline mt-3" type="button" data-add-row="stories">Tambah momen</button>
-                <template data-row-template="stories"><fieldset class="editor-fieldset editor-repeat-row"><legend>Momen baru</legend><button class="editor-remove-row" type="button" data-remove-row>Hapus</button>
+                <template data-row-template="stories"><fieldset class="editor-fieldset editor-repeat-row"><legend>Momen baru</legend><div class="editor-row-actions"><button type="button" data-move-row="up" aria-label="Pindahkan momen ke atas"><i class="bi bi-arrow-up" aria-hidden="true"></i></button><button type="button" data-move-row="down" aria-label="Pindahkan momen ke bawah"><i class="bi bi-arrow-down" aria-hidden="true"></i></button><button class="editor-remove-row" type="button" data-remove-row>Hapus</button></div>
                     <label>Judul<input class="form-control" name="stories[__INDEX__][title]" maxlength="150" required></label>
                     <label>Tanggal / periode<input class="form-control" name="stories[__INDEX__][date_label]" maxlength="100"></label>
                     <label>Cerita<textarea class="form-control" name="stories[__INDEX__][body]" rows="3" maxlength="3000" required></textarea></label>
@@ -184,7 +190,7 @@
                 <h2>Galeri foto</h2><p>Unggah foto ke galeri. Batas foto mengikuti paket aktif. Foto berkas yang dipublikasikan dapat dilihat pengunjung undangan.</p>
                 <div data-row-list="gallery" data-next-index="{{ $gallery->count() }}">
                     @foreach($gallery as $index => $photo)
-                        <fieldset class="editor-fieldset editor-repeat-row"><legend>Foto {{ $index + 1 }}</legend><button class="editor-remove-row" type="button" data-remove-row aria-label="Hapus foto">Hapus</button>
+                        <fieldset class="editor-fieldset editor-repeat-row"><legend>Foto {{ $index + 1 }}</legend><div class="editor-row-actions"><button type="button" data-move-row="up" aria-label="Pindahkan foto ke atas"><i class="bi bi-arrow-up" aria-hidden="true"></i></button><button type="button" data-move-row="down" aria-label="Pindahkan foto ke bawah"><i class="bi bi-arrow-down" aria-hidden="true"></i></button><button class="editor-remove-row" type="button" data-remove-row aria-label="Hapus foto">Hapus</button></div>
                             <label>Foto<input class="form-control" type="file" accept="image/jpeg,image/png,image/webp" data-upload-kind="image" data-upload-target="gallery-{{ $index }}-path"></label>
                             <input type="hidden" id="gallery-{{ $index }}-path" name="gallery[{{ $index }}][path]" value="{{ $photo->path }}">
                             <img class="editor-media-preview" data-media-preview="gallery-{{ $index }}-path" src="{{ asset('storage/'.$photo->path) }}" alt="{{ $photo->caption ?: 'Foto galeri' }}">
@@ -193,7 +199,7 @@
                     @endforeach
                 </div>
                 <button class="btn btn-dashboard-outline mt-3" type="button" data-add-row="gallery">Tambah foto</button>
-                <template data-row-template="gallery"><fieldset class="editor-fieldset editor-repeat-row"><legend>Foto baru</legend><button class="editor-remove-row" type="button" data-remove-row>Hapus</button>
+                <template data-row-template="gallery"><fieldset class="editor-fieldset editor-repeat-row"><legend>Foto baru</legend><div class="editor-row-actions"><button type="button" data-move-row="up" aria-label="Pindahkan foto ke atas"><i class="bi bi-arrow-up" aria-hidden="true"></i></button><button type="button" data-move-row="down" aria-label="Pindahkan foto ke bawah"><i class="bi bi-arrow-down" aria-hidden="true"></i></button><button class="editor-remove-row" type="button" data-remove-row>Hapus</button></div>
                     <label>Foto<input class="form-control" type="file" accept="image/jpeg,image/png,image/webp" data-upload-kind="image" data-upload-target="gallery-__INDEX__-path"></label>
                     <input type="hidden" id="gallery-__INDEX__-path" name="gallery[__INDEX__][path]">
                     <img class="editor-media-preview d-none" data-media-preview="gallery-__INDEX__-path" alt="Pratinjau foto galeri">
@@ -329,11 +335,67 @@
         <section class="editor-tab-content" id="editor-section-12" data-editor-content="12">
             <form data-editor-form data-tab="pengaturan-tampilan" data-save-url="{{ route('invitation.tab.save', [$invitation, 'pengaturan-tampilan']) }}" data-upload-url="{{ route('invitation.media.upload', $invitation) }}">
                 @csrf
-                <h2>Tampilan & tema</h2><p>Pilih warna dan font yang aman digunakan pada template undangan.</p>
-                <label>Warna utama<input class="form-control form-control-color" type="color" name="theme[primary]" value="{{ $theme['primary'] }}"></label>
-                <label>Warna latar sekunder<input class="form-control form-control-color" type="color" name="theme[secondary]" value="{{ $theme['secondary'] }}"></label>
-                <label>Font judul<select class="form-select" name="theme[font_heading]">@foreach(['Cormorant Garamond','DM Serif Display','Playfair Display'] as $font)<option value="{{ $font }}" @selected(($theme['font_heading'] ?? '') === $font)>{{ $font }}</option>@endforeach</select></label>
-                <label>Font isi<select class="form-select" name="theme[font_body]">@foreach(['Inter','Lato','Montserrat','Poppins'] as $font)<option value="{{ $font }}" @selected(($theme['font_body'] ?? '') === $font)>{{ $font }}</option>@endforeach</select></label>
+                <h2>Tampilan & tema</h2><p>Opsi disediakan oleh konfigurasi visual template ini. Perubahan terlihat langsung pada preview.</p>
+                @foreach($visualConfig['settings'] as $key => $setting)
+                    @continue(!$setting['active'])
+                    @if($setting['editable'])
+                        @if($setting['type'] === 'color')
+                            <fieldset class="editor-fieldset visual-color-fieldset"><legend>{{ $setting['label'] }}</legend>
+                                <span class="visual-color-options">
+                                    @foreach($setting['options'] as $option)
+                                        <label class="visual-color-option" style="--visual-swatch:{{ $option }}" title="{{ $option }}">
+                                            <input type="radio" name="theme[{{ $key }}]" value="{{ $option }}" @checked(($theme[$key] ?? null) === $option) data-live-theme="{{ $key }}" data-default="{{ $setting['default'] }}">
+                                            <span class="visual-color-swatch"></span>
+                                            <small>{{ $option }}</small>
+                                        </label>
+                                    @endforeach
+                                </span>
+                            </fieldset>
+                        @elseif($setting['type'] === 'toggle')
+                            <label>{{ $setting['label'] }}
+                                <input type="hidden" name="theme[{{ $key }}]" value="0">
+                                <input type="checkbox" name="theme[{{ $key }}]" value="1" data-boolean data-live-theme="{{ $key }}" data-default="{{ $setting['default'] ? '1' : '0' }}" @checked($theme[$key])>
+                            </label>
+                        @else
+                            <label>{{ $setting['label'] }}
+                                <select class="form-select" name="theme[{{ $key }}]" data-live-theme="{{ $key }}" data-default="{{ $setting['default'] }}">
+                                    @foreach($setting['options'] as $option)
+                                        <option value="{{ $option }}" @if($setting['type'] === 'font')style="font-family:'{{ $option }}',serif"@endif @selected(($theme[$key] ?? null) === $option)>{{ $option }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endif
+                    @else
+                        <p class="text-muted">{{ $setting['label'] }}: {{ is_bool($theme[$key]) ? ($theme[$key] ? 'Aktif' : 'Nonaktif') : $theme[$key] }} <small>(diatur template)</small></p>
+                    @endif
+                @endforeach
+                @if($visualConfig['sections'] !== [])
+                    <fieldset class="editor-fieldset"><legend>Bagian undangan</legend>
+                        @foreach($visualConfig['sections'] as $key => $section)
+                            @continue(!$section['active'])
+                            <label class="editor-check">
+                                @if($section['editable'] && !$section['required'])<input type="hidden" name="theme[sections][{{ $key }}]" value="0">@endif
+                                <input type="checkbox" @if($section['editable'] && !$section['required'])name="theme[sections][{{ $key }}]" value="1" data-boolean @endif data-live-section="{{ $key }}" data-default="{{ $section['default'] ? '1' : '0' }}" @checked($theme['sections'][$key] ?? $section['default']) @disabled($section['required'] || !$section['editable'])>
+                                {{ $section['label'] }} @if($section['required'])<small>(wajib)</small>@elseif(!$section['editable'])<small>(diatur template)</small>@endif
+                            </label>
+                        @endforeach
+                    </fieldset>
+                @endif
+                @if($visualConfig['section_order'] !== [])
+                    <fieldset class="editor-fieldset"><legend>Urutan bagian</legend>
+                        <div data-section-order-list>
+                            <input type="hidden" name="theme[section_order]" data-json-array data-section-order-value value="{{ json_encode($visualConfig['section_order']) }}">
+                            @foreach($visualConfig['section_order'] as $sectionKey)
+                                <div class="editor-repeat-row" data-section-order-item data-section-key="{{ $sectionKey }}" data-default-order="{{ $loop->index }}">
+                                    <span>{{ $visualConfig['sections'][$sectionKey]['label'] }}</span>
+                                    <button class="editor-move-row" type="button" data-move-section="up" aria-label="Pindahkan {{ $visualConfig['sections'][$sectionKey]['label'] }} ke atas">Naik</button>
+                                    <button class="editor-move-row" type="button" data-move-section="down" aria-label="Pindahkan {{ $visualConfig['sections'][$sectionKey]['label'] }} ke bawah">Turun</button>
+                                </div>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                @endif
+                <button class="btn btn-dashboard-outline mt-3" type="button" data-reset-visual>Atur ulang ke tema template</button>
             </form>
         </section>
 
@@ -390,9 +452,10 @@
     const dirtyForms = new Set();
     const formStates = new WeakMap();
     let activeSaveCount = 0;
+    let publishing = false;
 
     function stateFor(form) {
-        if (!formStates.has(form)) formStates.set(form, { revision: 0, saving: false, timer: null, error: null });
+        if (!formStates.has(form)) formStates.set(form, { revision: 0, saving: false, timer: null, error: null, pendingSave: null });
         return formStates.get(form);
     }
 
@@ -424,6 +487,29 @@
         source.dataset.previousSource = source.value;
     }
 
+    function reindexRows(list) {
+        const label = {
+            stories: 'Momen',
+            gallery: 'Foto',
+            events: 'Acara',
+            gift_accounts: 'Rekening',
+        }[list.dataset.rowList] || 'Bagian';
+        Array.from(list.querySelectorAll(':scope > .editor-repeat-row')).forEach((row, index) => {
+            row.querySelectorAll('[name]').forEach((input) => {
+                input.name = input.name.replace(/\[\d+\]/, `[${index}]`);
+            });
+            row.querySelectorAll('[id], [data-upload-target], [data-media-preview]').forEach((element) => {
+                ['id', 'data-upload-target', 'data-media-preview'].forEach((attribute) => {
+                    if (element.hasAttribute(attribute)) {
+                        element.setAttribute(attribute, element.getAttribute(attribute).replace(/-\d+-/g, `-${index}-`));
+                    }
+                });
+            });
+            row.querySelector('legend').textContent = `${label} ${index + 1}`;
+        });
+        list.dataset.nextIndex = String(list.querySelectorAll(':scope > .editor-repeat-row').length);
+    }
+
     function markDirty(form) {
         const state = stateFor(form);
         state.revision += 1;
@@ -445,6 +531,49 @@
         const url = new URL(preview.src, window.location.href);
         url.searchParams.set('refresh', String(Date.now()));
         preview.src = url.toString();
+    }
+
+    function updateLiveVisualPreview() {
+        const form = document.querySelector('[data-editor-form][data-tab="pengaturan-tampilan"]');
+        if (!form || !preview.contentDocument?.body) return;
+
+        const body = preview.contentDocument.body;
+        form.querySelectorAll('[data-live-theme]').forEach((input) => {
+            if (input.type === 'radio' && !input.checked) return;
+            const key = input.dataset.liveTheme;
+            const value = input.type === 'checkbox' ? input.checked : input.value;
+            if (['primary', 'secondary', 'accent'].includes(key)) body.style.setProperty(`--theme-${key}`, value);
+            if (key === 'font_heading' || key === 'font_body') body.style.setProperty(`--${key.replace('_', '-')}`, `'${value}'`);
+            if (key === 'cover_layout') {
+                Array.from(body.classList).filter((className) => className.startsWith('cover-layout-')).forEach((className) => body.classList.remove(className));
+                body.classList.add(`cover-layout-${value}`);
+            }
+            if (key === 'decorations') body.classList.toggle('decorations-disabled', !value);
+        });
+
+        const sections = Object.fromEntries(Array.from(form.querySelectorAll('[data-live-section]')).map((input) => [input.dataset.liveSection, input.checked]));
+        Object.entries(sections).forEach(([key, enabled]) => {
+            const element = body.querySelector(`[data-visual-section="${key}"]`);
+            if (element) element.hidden = !enabled;
+            if (key === 'countdown') {
+                const countdown = body.querySelector('[data-visual-countdown]');
+                if (countdown) countdown.hidden = !enabled;
+            }
+        });
+
+        const order = Array.from(form.querySelectorAll('[data-section-order-item]')).map((item) => item.dataset.sectionKey);
+        const sectionElements = Object.fromEntries(order.map((key) => [key, body.querySelector(`[data-visual-section="${key}"]`)]).filter((entry) => entry[1]));
+        const slots = Object.values(sectionElements).sort((first, second) => (
+            first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+        ));
+        const anchors = slots.map((element) => {
+            const anchor = preview.contentDocument.createComment('visual section order');
+            element.replaceWith(anchor);
+            return anchor;
+        });
+        order.filter((key) => sectionElements[key]).forEach((key, index) => {
+            if (anchors[index]) anchors[index].replaceWith(sectionElements[key]);
+        });
     }
 
     function updateSaveStatus() {
@@ -509,7 +638,10 @@
 
     document.addEventListener('input', (event) => {
         const form = event.target.closest('[data-editor-form]');
-        if (form) markDirty(form);
+        if (form) {
+            markDirty(form);
+            if (form.dataset.tab === 'pengaturan-tampilan') updateLiveVisualPreview();
+        }
     });
     document.addEventListener('change', (event) => {
         const form = event.target.closest('[data-editor-form]');
@@ -529,9 +661,63 @@
             previewAudio.load();
         }
         markDirty(form);
+        if (form.dataset.tab === 'pengaturan-tampilan') updateLiveVisualPreview();
     });
 
     document.addEventListener('click', (event) => {
+        const moveButton = event.target.closest('[data-move-row]');
+        if (moveButton) {
+            const row = moveButton.closest('.editor-repeat-row');
+            const list = row.parentElement;
+            const sibling = moveButton.dataset.moveRow === 'up' ? row.previousElementSibling : row.nextElementSibling;
+            if (sibling) {
+                list.insertBefore(row, moveButton.dataset.moveRow === 'up' ? sibling : sibling.nextElementSibling);
+                reindexRows(list);
+                markDirty(moveButton.closest('[data-editor-form]'));
+            }
+        }
+
+        const moveSectionButton = event.target.closest('[data-move-section]');
+        if (moveSectionButton) {
+            const row = moveSectionButton.closest('[data-section-order-item]');
+            const list = row.parentElement;
+            const sibling = moveSectionButton.dataset.moveSection === 'up' ? row.previousElementSibling : row.nextElementSibling;
+            if (sibling) {
+                list.insertBefore(row, moveSectionButton.dataset.moveSection === 'up' ? sibling : sibling.nextElementSibling);
+                const form = moveSectionButton.closest('[data-editor-form]');
+                form.querySelector('[data-section-order-value]').value = JSON.stringify(
+                    Array.from(list.querySelectorAll('[data-section-order-item]')).map((item) => item.dataset.sectionKey)
+                );
+                markDirty(moveSectionButton.closest('[data-editor-form]'));
+                updateLiveVisualPreview();
+            }
+        }
+
+        const resetVisualButton = event.target.closest('[data-reset-visual]');
+        if (resetVisualButton) {
+            const form = resetVisualButton.closest('[data-editor-form]');
+            form.querySelectorAll('[data-live-theme]').forEach((input) => {
+                const defaultValue = input.dataset.default;
+                if (input.type === 'radio') input.checked = input.value === defaultValue;
+                else if (input.type === 'checkbox') input.checked = defaultValue === '1';
+                else input.value = defaultValue;
+            });
+            form.querySelectorAll('[data-live-section]').forEach((input) => {
+                input.checked = input.dataset.default === '1';
+            });
+            const orderList = form.querySelector('[data-section-order-list]');
+            if (orderList) {
+                Array.from(orderList.querySelectorAll('[data-section-order-item]'))
+                    .sort((first, second) => Number(first.dataset.defaultOrder) - Number(second.dataset.defaultOrder))
+                    .forEach((item) => orderList.appendChild(item));
+                form.querySelector('[data-section-order-value]').value = JSON.stringify(
+                    Array.from(orderList.querySelectorAll('[data-section-order-item]')).map((item) => item.dataset.sectionKey)
+                );
+            }
+            markDirty(form);
+            updateLiveVisualPreview();
+        }
+
         const addButton = event.target.closest('[data-add-row]');
         if (addButton) {
             const form = addButton.closest('[data-editor-form]');
@@ -545,14 +731,16 @@
                 });
             });
             list.appendChild(row);
-            list.dataset.nextIndex = String(index + 1);
+            reindexRows(list);
             markDirty(form);
         }
 
         const removeButton = event.target.closest('[data-remove-row]');
         if (removeButton) {
             const form = removeButton.closest('[data-editor-form]');
-            removeButton.closest('[data-row-list] .editor-repeat-row').remove();
+            const list = removeButton.closest('[data-row-list]');
+            removeButton.closest('.editor-repeat-row').remove();
+            reindexRows(list);
             markDirty(form);
         }
 
@@ -569,6 +757,7 @@
     preview.addEventListener('load', () => {
         const scrollPosition = Number(preview.dataset.restoreScroll || 0);
         if (scrollPosition > 0) preview.contentWindow.scrollTo(0, scrollPosition);
+        updateLiveVisualPreview();
     });
 
     document.addEventListener('change', async (event) => {
@@ -612,40 +801,45 @@
 
     async function saveForm(form) {
         const state = stateFor(form);
-        if (state.saving) return;
+        if (state.saving) return state.pendingSave;
 
         const savedRevision = state.revision;
         state.saving = true;
         activeSaveCount += 1;
         saveButton.disabled = true;
         updateSaveStatus();
-        try {
-            const response = await fetch(form.dataset.saveUrl, {
-                method: 'PUT',
-                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
-                body: JSON.stringify(formDataToObject(form)),
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(Object.values(result.errors || {}).flat()[0] || 'Perubahan gagal disimpan.');
+        state.pendingSave = (async () => {
+            try {
+                const response = await fetch(form.dataset.saveUrl, {
+                    method: 'PUT',
+                    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+                    body: JSON.stringify(formDataToObject(form)),
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(Object.values(result.errors || {}).flat()[0] || 'Perubahan gagal disimpan.');
 
-            state.error = null;
-            if (state.revision === savedRevision) dirtyForms.delete(form);
-            const title = form.querySelector('[name="title"]');
-            if (title) document.querySelector('.editor-header h1').textContent = title.value;
-            reloadPreview();
-        } catch (error) {
-            state.error = error instanceof Error ? error.message : 'Perubahan gagal disimpan.';
-            saveState.textContent = state.error;
-        } finally {
-            state.saving = false;
-            activeSaveCount -= 1;
-            saveButton.disabled = activeSaveCount > 0;
-            if (state.revision !== savedRevision && dirtyForms.has(form)) {
-                state.timer = setTimeout(() => saveForm(form), 150);
-            } else {
-                updateSaveStatus();
+                state.error = null;
+                if (state.revision === savedRevision) dirtyForms.delete(form);
+                const title = form.querySelector('[name="title"]');
+                if (title) document.querySelector('.editor-header h1').textContent = title.value;
+                reloadPreview();
+                return true;
+            } catch (error) {
+                state.error = error instanceof Error ? error.message : 'Perubahan gagal disimpan.';
+                saveState.textContent = state.error;
+                return false;
+            } finally {
+                state.saving = false;
+                activeSaveCount -= 1;
+                saveButton.disabled = activeSaveCount > 0;
+                if (state.revision !== savedRevision && dirtyForms.has(form)) {
+                    state.timer = setTimeout(() => saveForm(form), 150);
+                } else {
+                    updateSaveStatus();
+                }
             }
-        }
+        })();
+        return state.pendingSave;
     }
 
     saveButton.addEventListener('click', () => {
@@ -668,10 +862,41 @@
     document.getElementById('refreshPreview').addEventListener('click', () => {
         reloadPreview();
     });
-    document.querySelector('[data-publish-form]')?.addEventListener('submit', (event) => {
-        if (dirtyForms.size > 0 || activeSaveCount > 0) {
-            event.preventDefault();
-            saveState.textContent = 'Tunggu hingga perubahan tersimpan sebelum mempublikasikan.';
+    document.querySelectorAll('[data-copy-link]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const status = document.querySelector('[data-share-status]');
+            try {
+                await navigator.clipboard.writeText(button.dataset.copyLink);
+                status.textContent = 'Link berhasil disalin.';
+            } catch {
+                status.textContent = 'Link tidak dapat disalin. Salin URL pada kolom di samping.';
+            }
+        });
+    });
+    document.querySelector('[data-publish-form]')?.addEventListener('submit', async (event) => {
+        if (publishing) return;
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submitButton = form.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        let allSaved = true;
+        for (let attempt = 0; dirtyForms.size > 0 && attempt < 5; attempt += 1) {
+            const forms = Array.from(dirtyForms);
+            const results = await Promise.all(forms.map((dirtyForm) => {
+                clearTimeout(stateFor(dirtyForm).timer);
+                return saveForm(dirtyForm);
+            }));
+            if (results.some((saved) => !saved)) {
+                allSaved = false;
+                break;
+            }
+        }
+        if (allSaved && dirtyForms.size === 0 && activeSaveCount === 0) {
+            publishing = true;
+            form.submit();
+        } else {
+            saveState.textContent = 'Simpan gagal atau masih berjalan. Perbaiki kesalahan sebelum mempublikasikan.';
+            submitButton.disabled = false;
         }
     });
     window.addEventListener('beforeunload', (event) => {

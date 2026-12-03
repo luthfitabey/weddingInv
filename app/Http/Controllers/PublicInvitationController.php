@@ -8,6 +8,7 @@ use App\Models\InvitationContent;
 use App\Models\InvitationGuest;
 use App\Services\DynamicTemplateRenderer;
 use App\Services\InvitationRenderer;
+use App\Services\TemplateVisualConfigurationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -15,22 +16,32 @@ use Illuminate\View\View;
 
 class PublicInvitationController extends Controller
 {
-    public function show(Request $request, string $slug, InvitationRenderer $renderer, DynamicTemplateRenderer $dynamicRenderer): View
-    {
+    public function show(
+        Request $request,
+        string $slug,
+        InvitationRenderer $renderer,
+        DynamicTemplateRenderer $dynamicRenderer,
+        TemplateVisualConfigurationService $visualConfigurations
+    ): View {
         $invitation = Invitation::query()
             ->with(['template', 'templateVersion', 'contents', 'events', 'stories', 'galleries', 'music', 'giftAccounts'])
             ->where('slug', $slug)
             ->where('status', InvitationStatus::Published)
             ->firstOrFail();
 
-        return $this->renderInvitation($request, $invitation, $renderer, $dynamicRenderer);
+        return $this->renderInvitation($request, $invitation, $renderer, $dynamicRenderer, $visualConfigurations);
     }
 
-    public function preview(Request $request, Invitation $invitation, InvitationRenderer $renderer, DynamicTemplateRenderer $dynamicRenderer): View
-    {
+    public function preview(
+        Request $request,
+        Invitation $invitation,
+        InvitationRenderer $renderer,
+        DynamicTemplateRenderer $dynamicRenderer,
+        TemplateVisualConfigurationService $visualConfigurations
+    ): View {
         Gate::authorize('view', $invitation);
 
-        return $this->renderInvitation($request, $invitation, $renderer, $dynamicRenderer, true);
+        return $this->renderInvitation($request, $invitation, $renderer, $dynamicRenderer, $visualConfigurations, true);
     }
 
     private function renderInvitation(
@@ -38,9 +49,9 @@ class PublicInvitationController extends Controller
         Invitation $invitation,
         InvitationRenderer $renderer,
         DynamicTemplateRenderer $dynamicRenderer,
+        TemplateVisualConfigurationService $visualConfigurations,
         bool $previewMode = false
-    ): View
-    {
+    ): View {
         $invitation->loadMissing(['template', 'templateVersion', 'contents', 'events', 'stories', 'galleries', 'music', 'giftAccounts']);
         $guest = $this->resolveGuest($invitation, $request->query('guest'));
 
@@ -84,7 +95,13 @@ class PublicInvitationController extends Controller
             ['name' => 'Nama Mempelai Pria', 'nickname' => 'Mempelai Pria', 'parents' => 'Putra dari kedua orang tua', 'photo' => null, 'instagram' => '@mempelai-pria'],
             ['name' => 'Nama Mempelai Wanita', 'nickname' => 'Mempelai Wanita', 'parents' => 'Putri dari kedua orang tua', 'photo' => null, 'instagram' => '@mempelai-wanita'],
         ];
-        $couple = collect(is_array($couple) ? $couple : [])->map(fn ($person) => is_array($person) ? array_merge($person, [
+        $couple = collect(is_array($couple) ? $couple : [])->map(fn ($person) => is_array($person) ? array_merge([
+            'name' => '',
+            'nickname' => '',
+            'parents' => '',
+            'instagram' => null,
+            'photo' => null,
+        ], $person, [
             'photo' => ! empty($person['photo']) ? Storage::disk('public')->url($person['photo']) : null,
         ]) : [])->all();
 
@@ -148,6 +165,7 @@ class PublicInvitationController extends Controller
             'quote' => $quote,
             'streaming' => $streaming,
             'theme' => $theme['theme'] ?? [],
+            'visual_config' => $visualConfigurations->configurationForInvitation($invitation),
             'preview_mode' => $previewMode,
             'seo' => [
                 'title' => $seo['seo_title'] ?? $invitation->title,

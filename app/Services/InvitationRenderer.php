@@ -8,36 +8,30 @@ use InvalidArgumentException;
 
 class InvitationRenderer
 {
-    public function __construct(private readonly TemplateRegistry $registry) {}
+    public function __construct(
+        private readonly TemplateRegistry $registry,
+        private readonly TemplateVisualConfigurationService $visualConfigurations
+    ) {}
 
     public function render(string $registryKey, array $invitation): View
     {
         $definition = $this->registry->get($registryKey);
-        $invitation = $this->normalizeInvitation($invitation, $definition['theme']);
+        $visualSchema = is_array($invitation['visual_config'] ?? null)
+            ? $this->visualConfigurations->validateDefinition($invitation['visual_config'])
+            : $this->visualConfigurations->configurationForRegistry($registryKey);
+        $invitation['visual_config'] = $visualSchema;
+        $invitation = $this->normalizeInvitation($invitation, $definition['theme'], $visualSchema);
 
         return view($definition['view'], ['invitation' => $invitation]);
     }
 
-    private function normalizeInvitation(array $invitation, array $defaultTheme): array
+    private function normalizeInvitation(array $invitation, array $defaultTheme, array $visualSchema): array
     {
         $theme = is_array($invitation['theme'] ?? null) ? $invitation['theme'] : [];
         $theme = array_merge($defaultTheme, $theme);
-        $primary = $theme['primary'] ?? null;
-        $secondary = $theme['secondary'] ?? null;
-        $invitation['theme'] = [
-            'primary' => is_string($primary) && preg_match('/^#[0-9A-Fa-f]{6}$/', $primary)
-                ? $primary
-                : $defaultTheme['primary'],
-            'secondary' => is_string($secondary) && preg_match('/^#[0-9A-Fa-f]{6}$/', $secondary)
-                ? $secondary
-                : $defaultTheme['secondary'],
-            'font_heading' => in_array($theme['font_heading'] ?? null, ['Cormorant Garamond', 'DM Serif Display', 'Playfair Display'], true)
-                ? $theme['font_heading']
-                : ($defaultTheme['font_heading'] ?? 'Cormorant Garamond'),
-            'font_body' => in_array($theme['font_body'] ?? null, ['Inter', 'Lato', 'Montserrat', 'Poppins'], true)
-                ? $theme['font_body']
-                : ($defaultTheme['font_body'] ?? 'Inter'),
-        ];
+        $visualValues = $this->visualConfigurations->renderValues($theme, $visualSchema);
+        $invitation['theme'] = $visualValues;
+        $invitation['sections'] = $visualValues['sections'];
         $invitation['guest_name'] = $invitation['guest_name'] ?? 'Nama Tamu';
         $invitation['title'] = $invitation['title'] ?? 'Undangan Pernikahan';
         $invitation['slug'] = $invitation['slug'] ?? 'undangan';

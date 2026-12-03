@@ -127,6 +127,12 @@ class BusinessFlowTest extends TestCase
             'address' => 'Jalan Melati No. 10',
             'maps_url' => 'https://maps.example.test/gedung-mutiara',
         ])->assertOk()->assertJson(['saved' => true]);
+        $this->putJson(route('invitation.tab.save', [$invitation, 'profil-pasangan-pengundang']), [
+            'couple' => [
+                ['name' => 'Nadya Putri', 'nickname' => 'Nadya'],
+                ['name' => 'Bima Pratama', 'nickname' => 'Bima'],
+            ],
+        ])->assertOk()->assertJson(['saved' => true]);
         $this->post(route('invitation.publish', $invitation))->assertRedirect();
         $invitation->refresh();
 

@@ -17,7 +17,7 @@ class Template extends Model
         'category_id', 'name', 'slug', 'registry_key', 'event_type', 'description',
         'short_description', 'price', 'is_premium', 'is_featured', 'is_active',
         'is_popular', 'sort_order', 'usage_quota', 'thumbnail_path', 'preview_path',
-        'source_type', 'publication_status',
+        'source_type', 'publication_status', 'visual_config',
     ];
 
     protected function casts(): array
@@ -29,6 +29,7 @@ class Template extends Model
             'is_featured' => 'boolean',
             'is_popular' => 'boolean',
             'is_active' => 'boolean',
+            'visual_config' => 'array',
         ];
     }
 

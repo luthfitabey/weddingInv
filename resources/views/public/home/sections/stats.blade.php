@@ -1,5 +1,12 @@
-<section class="public-section public-section-beige"><div class="container"><div class="row text-center g-3">
-    <div class="col-4"><strong class="display-6">{{ count($templates) }}+</strong><p>Template pilihan</p></div>
-    <div class="col-4"><strong class="display-6">{{ count($packages) }}</strong><p>Paket tersedia</p></div>
-    <div class="col-4"><strong class="display-6">{{ count($faqs) }}</strong><p>Jawaban bantuan</p></div>
-</div></div></section>
+@if(count($templates) || count($packages))
+    <section class="public-section public-section-beige product-stats-section" aria-label="Katalog Elea's Invitation">
+        <div class="container product-stats">
+            @if(count($templates))
+                <div><strong>{{ count($templates) }}</strong><span>template pilihan ditampilkan</span></div>
+            @endif
+            @if(count($packages))
+                <div><strong>{{ count($packages) }}</strong><span>paket aktif tersedia</span></div>
+            @endif
+        </div>
+    </section>
+@endif

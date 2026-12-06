@@ -1,5 +1,25 @@
 # Development Progress
 
+## Batch 05.5 — Premium Public Landing Page
+
+**Status: implementasi selesai; uji layout browser lulus pada database sementara, tetapi data katalog dan video aktual belum tersedia untuk uji visual penuh.**
+
+- Mengganti hero placeholder dengan layout editorial responsif, navbar transparan yang menjadi solid saat scroll, CTA register/dashboard, section CMS brand/features/template/showcase/how-to/pricing/testimonials/FAQ/final CTA, dan footer legal yang sudah ada.
+- Katalog homepage mengambil template aktif berstatus published, kategori aktif, thumbnail yang benar-benar ada, status/harga template aktual, serta link ke detail atau preview yang tersedia. Paket dan harga memakai data paket aktif dan `current_price`.
+- Hero akan memakai video lokal `public/assets/videos/hero-wedding.mp4` jika tersedia, tanpa audio; video hanya dimuat pada desktop yang mengizinkan motion/data. Poster memakai `public/assets/images/hero-poster.webp` atau banner CMS yang memiliki file; fallback terakhir adalah artwork lokal yang sudah ada. Repository belum menyediakan footage wedding berlisensi atau poster foto, jadi video belum dapat diputar sampai aset tersebut ditambahkan.
+- Poster hero di-preload melalui `<link rel="preload" as="image">` (pada `@push('styles')` section hero) sehingga LCP hero teroptimasi. Navbar benar-benar transparan di atas video hero pada state awal dan berubah solid (background ivory + bayangan) saat halaman digulir (`is-scrolled`), dengan tautan navigasi berwarna putih di atas video dan gelap setelah discroll. Video tidak muat otomatis pada mobile, koneksi hemat data, atau `prefers-reduced-motion`.
+- Showcase memakai halaman preview template aktual jika tersedia, bukan gambar dashboard/editor yang direka. Belum tersedia screenshot aplikasi aktual untuk dashboard/editor/manajemen tamu pada source assets.
+- FAQ CMS aktif tetap digunakan; FAQ faktual bawaan hanya tampil bila belum ada konten. Testimoni menampilkan record CMS aktif atau brand statement tanpa klaim/testimoni fiktif.
+- CMS dapat mengatur urutan section; pilihan `brand`, `showcase`, dan `final-cta` ditambahkan.
+
+### Verifikasi Batch 05.5
+
+- `php artisan test` — 134 test lulus, 1,117 assertion; runner tetap melaporkan satu risky test existing. `PublicCmsTest` (landing page): 16/16 test lulus, 92 assertion, memverifikasi halaman root, salinan cache, urutan section, katalog terbit, detail template, kontak, dan metadata publik.
+- `php artisan view:cache` berhasil; `node --check public/js/home.js`, PHP lint, Pint pada file PHP terkait, route list publik, dan `git diff --check` lulus.
+- Browser diuji memakai database SQLite sementara tanpa seed (MariaDB lokal menolak koneksi). Pada 1440, 1280, 768, 390, dan 360 px: tidak ada horizontal overflow, tepat satu H1, tidak ada gambar gagal dimuat atau page error. Mobile menu dapat dibuka dan ditutup; reduced-motion menjaga konten terlihat dan tidak memuat video.
+- Screenshot hero desktop/mobile ditangkap dalam sesi browser, tetapi tidak diekspor sebagai file. Browser database kosong, sehingga kartu katalog/paket nyata dan tampilan dengan data production tidak diverifikasi secara visual; feature tests memeriksa data dan link template.
+- Database sementara dibersihkan sesudah uji. Tidak menjalankan migrasi pada database aplikasi, tidak mengubah data demo/production, dan tidak membuat commit/push.
+
 ## Batch 01 — Authentication & User Profile
 
 **Status: selesai.** Tidak ada pekerjaan dari batch berikutnya yang dimulai.

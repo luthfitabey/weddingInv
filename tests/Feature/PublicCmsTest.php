@@ -20,13 +20,17 @@ class PublicCmsTest extends TestCase
 
     public function test_root_displays_public_landing_page_instead_of_mockup_index(): void
     {
-        $this->get('/')
+        $response = $this->get('/')
             ->assertOk()
-            ->assertSee('Cerita cinta Anda')
+            ->assertSee('Every Love Story Deserves a')
+            ->assertSee('Abadikan momen istimewamu')
+            ->assertSee('Buat Undangan')
+            ->assertSee('Jelajahi Template')
             ->assertSee('alt="Elea\'s Invitation"', false)
             ->assertSee('images/eleas-invitation-logo.png', false)
             ->assertDontSee('Indeks Semua Halaman Mockup');
 
+        $this->assertSame(1, preg_match_all('/<h1(?:\\s|>)/', $response->getContent()));
         $this->assertSame(url('/'), route('public.home'));
     }
 
@@ -43,6 +47,23 @@ class PublicCmsTest extends TestCase
         } finally {
             $cache->forget(PublicCmsService::CACHE_KEY);
         }
+    }
+
+    public function test_legacy_default_homepage_sections_are_upgraded_without_overriding_custom_order(): void
+    {
+        Setting::query()->create([
+            'key' => 'homepage.sections',
+            'value' => json_encode(['hero', 'stats', 'features', 'templates', 'how-to', 'pricing', 'portfolio', 'testimonials', 'faq']),
+        ]);
+        PublicCmsService::forgetCache();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Bayangkan undangan Anda, sebelum dibagikan.')
+            ->assertSee('Make Your Special Day Unforgettable.');
+
+        $customSections = ['faq', 'templates', 'hero'];
+        $this->assertSame($customSections, PublicCmsService::normalizeHomepageSections($customSections));
     }
 
     public function test_demo_database_seeder_is_repeatable_and_creates_a_published_invitation(): void
@@ -78,6 +99,31 @@ class PublicCmsTest extends TestCase
         $this->get('/templates')->assertOk()->assertSee('Minimalist Elegance');
         $this->get('/templates?category=elegant')->assertOk()->assertSee('Minimalist Elegance');
         $this->get('/templates?search=tidak-ada')->assertOk()->assertSee('Template tidak ditemukan');
+    }
+
+    public function test_homepage_only_features_published_active_templates_and_links_to_real_detail_pages(): void
+    {
+        $category = TemplateCategory::factory()->create(['name' => 'Editorial', 'slug' => 'editorial']);
+        $published = Template::factory()->create([
+            'category_id' => $category->id,
+            'name' => 'Published Editorial',
+            'slug' => 'published-editorial',
+            'publication_status' => 'published',
+            'is_active' => true,
+        ]);
+        Template::factory()->create([
+            'name' => 'Draft Template',
+            'slug' => 'draft-template',
+            'publication_status' => 'draft',
+            'is_active' => true,
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Published Editorial')
+            ->assertSee(route('public.template', $published->slug), false)
+            ->assertSee(route('public.templates', ['category' => $category->slug]), false)
+            ->assertDontSee('Draft Template');
     }
 
     public function test_template_detail_and_missing_template_return_expected_status(): void
@@ -203,6 +249,20 @@ class PublicCmsTest extends TestCase
             'email' => $user->email,
             'password' => 'password',
         ])->assertRedirect($checkoutUrl);
+    }
+
+    public function test_guest_can_preview_free_template_and_register_to_use_it(): void
+    {
+        $template = Template::factory()->create([
+            'slug' => 'free-guest-template',
+            'is_premium' => false,
+            'price' => 0,
+        ]);
+
+        $this->get(route('public.template', $template->slug))
+            ->assertOk()
+            ->assertSee(route('register'), false)
+            ->assertSee('Daftar untuk Menggunakan Gratis');
     }
 
     public function test_contact_page_uses_only_valid_website_contact_settings(): void

@@ -10,7 +10,7 @@
 @if($resource === 'homepage')
     <div class="card"><div class="card-header"><h3 class="card-title">Urutan section homepage</h3></div><form method="POST" action="{{ route('admin.cms.homepage.update') }}" class="card-body">
         @csrf @method('PUT')
-        <p>Atur urutan satu section per baris. Section yang tersedia: hero, stats, features, templates, how-to, pricing, portfolio, testimonials, faq.</p>
+        <p>Atur urutan satu section per baris. Section yang tersedia: hero, brand, stats, features, templates, showcase, how-to, pricing, portfolio, testimonials, faq, final-cta.</p>
         <textarea class="form-control" rows="10" name="sections_text" required>{{ old('sections_text', implode("\n", $sections)) }}</textarea>
         <button class="btn btn-admin mt-3">Simpan urutan homepage</button>
     </form></div>

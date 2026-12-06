@@ -104,7 +104,7 @@ class AdminCmsController extends Controller
 
     public function updateHomepage(Request $request): RedirectResponse
     {
-        $allowed = ['hero', 'stats', 'features', 'templates', 'how-to', 'pricing', 'portfolio', 'testimonials', 'faq'];
+        $allowed = ['hero', 'brand', 'stats', 'features', 'templates', 'showcase', 'how-to', 'pricing', 'portfolio', 'testimonials', 'faq', 'final-cta'];
         $attributes = $request->validate(['sections_text' => ['required', 'string', 'max:1000']]);
         $sections = array_values(array_filter(array_map('trim', preg_split('/\\R/', $attributes['sections_text']) ?: [])));
         Validator::make(['sections' => $sections], [
@@ -317,6 +317,6 @@ class AdminCmsController extends Controller
         $value = Setting::query()->where('key', 'homepage.sections')->value('value');
         $sections = json_decode((string) $value, true);
 
-        return is_array($sections) ? $sections : ['hero', 'stats', 'features', 'templates', 'how-to', 'pricing', 'portfolio', 'testimonials', 'faq'];
+        return PublicCmsService::normalizeHomepageSections(is_array($sections) ? $sections : null);
     }
 }

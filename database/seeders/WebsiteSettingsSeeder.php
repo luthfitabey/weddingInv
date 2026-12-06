@@ -37,8 +37,8 @@ class WebsiteSettingsSeeder extends Seeder
             'seo.default_description' => 'Undangan digital personal untuk hari istimewa.',
             'payment.enabled_methods' => json_encode([], JSON_THROW_ON_ERROR),
             'homepage.sections' => json_encode([
-                'hero', 'stats', 'features', 'templates', 'how-to',
-                'pricing', 'portfolio', 'testimonials', 'faq',
+                'hero', 'brand', 'stats', 'features', 'templates', 'showcase',
+                'how-to', 'pricing', 'portfolio', 'testimonials', 'faq', 'final-cta',
             ], JSON_THROW_ON_ERROR),
         ];
 

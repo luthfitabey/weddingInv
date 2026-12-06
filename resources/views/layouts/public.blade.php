@@ -9,8 +9,11 @@
     @if(!empty($siteSettings['brand.favicon_path']))<link rel="icon" href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($siteSettings['brand.favicon_path']) }}">@endif
     <link rel="canonical" href="@yield('canonical', url()->current())">
     <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ url()->current() }}">
     <meta property="og:title" content="@yield('title', "Elea's Invitation")">
     <meta property="og:description" content="@yield('meta_description', 'Undangan digital elegan untuk momen istimewa Anda.')">
+    <meta property="og:image" content="{{ !empty($siteSettings['brand.logo_path']) ? url(\Illuminate\Support\Facades\Storage::disk('public')->url($siteSettings['brand.logo_path'])) : asset('images/eleas-invitation-logo.png') }}">
+    <meta name="twitter:card" content="summary">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -19,7 +22,7 @@
     <link href="{{ asset('css/site.css') }}" rel="stylesheet">
     @stack('styles')
 </head>
-<body class="site-body">
+<body class="site-body @yield('body_class')">
     @hasSection('nav')
         @yield('nav')
     @else
@@ -33,10 +36,12 @@
                 </button>
                 <div class="collapse navbar-collapse" id="publicNavigation">
                     <ul class="navbar-nav mx-auto mb-3 mb-lg-0 gap-lg-2">
+                        <li class="nav-item"><a class="nav-link" href="{{ route('public.home') }}#beranda">Beranda</a></li>
                         <li class="nav-item"><a class="nav-link" href="{{ route('public.templates') }}">Template</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('public.home') }}#fitur">Fitur</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('public.home') }}#cara-kerja">Cara Kerja</a></li>
                         <li class="nav-item"><a class="nav-link" href="{{ route('public.pricing') }}">Harga</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ route('public.portfolio') }}">Portofolio</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ Route::has('public.how-to') ? route('public.how-to') : '#cara-membuat' }}">Cara Membuat</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('public.home') }}#faq">FAQ</a></li>
                     </ul>
                     <div class="d-flex gap-2">
                         @auth
@@ -44,7 +49,7 @@
                             <form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-gold btn-sm" type="submit">Keluar</button></form>
                         @else
                             <a class="btn btn-outline-gold btn-sm" href="{{ route('login') }}">Masuk</a>
-                            <a class="btn btn-gold btn-sm" href="{{ route('register') }}">Daftar</a>
+                            <a class="btn btn-gold btn-sm" href="{{ route('register') }}">Buat Undangan</a>
                         @endif
                     </div>
                 </div>

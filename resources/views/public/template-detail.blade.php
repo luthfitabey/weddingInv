@@ -9,7 +9,7 @@
     @auth
         <form method="POST" action="{{ route('invitation.create') }}">@csrf<input type="hidden" name="template_id" value="{{ $template->id }}"><button class="btn btn-gold flex-grow-1" type="submit">Gunakan Template Gratis</button></form>
     @else
-        <a class="btn btn-gold flex-grow-1" href="{{ route('login') }}">Masuk untuk Menggunakan Gratis</a>
+        <a class="btn btn-gold flex-grow-1" href="{{ route('register') }}">Daftar untuk Menggunakan Gratis</a>
     @endauth
 @else
     <a class="btn btn-gold flex-grow-1" href="{{ route('purchase.checkout', $template->slug) }}">Beli Template</a>

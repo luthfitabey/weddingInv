@@ -16,29 +16,33 @@ use Illuminate\Support\Facades\Cache;
 
 class PublicCmsService
 {
-    public const CACHE_KEY = 'public.cms.home.v2';
+    public const CACHE_KEY = 'public.cms.home.v3';
 
     public const SETTINGS_CACHE_KEY = 'public.cms.settings.v1';
+
+    private const DEFAULT_HOME_SECTIONS = [
+        'hero', 'brand', 'stats', 'features', 'templates', 'showcase',
+        'how-to', 'pricing', 'portfolio', 'testimonials', 'faq', 'final-cta',
+    ];
+
+    private const LEGACY_DEFAULT_HOME_SECTIONS = [
+        'hero', 'stats', 'features', 'templates', 'how-to', 'pricing',
+        'portfolio', 'testimonials', 'faq',
+    ];
 
     public function home(): array
     {
         $cached = Cache::remember(self::CACHE_KEY, now()->addHour(), function () {
             $setting = Setting::query()->where('key', 'homepage.sections')->first();
-            $sections = $setting ? json_decode((string) $setting->value, true) : [
-                'hero', 'stats', 'features', 'templates', 'how-to', 'pricing',
-                'portfolio', 'testimonials', 'faq',
-            ];
-
-            $allowedSections = ['hero', 'stats', 'features', 'templates', 'how-to', 'pricing', 'portfolio', 'testimonials', 'faq'];
-            $sections = array_values(array_filter(
-                is_array($sections) ? $sections : [],
-                fn ($section) => is_string($section) && in_array($section, $allowedSections, true)
-            ));
+            $storedSections = $setting ? json_decode((string) $setting->value, true) : null;
+            $sections = self::normalizeHomepageSections(is_array($storedSections) ? $storedSections : null);
 
             return json_encode([
                 'banners' => Banner::query()->where('is_active', true)->orderBy('sort_order')->get(),
-                'templates' => Template::query()->with('category')->where('is_active', true)
+                'templates' => Template::query()->with(['category', 'currentVersion'])->where('is_active', true)
+                    ->where('publication_status', 'published')
                     ->orderByDesc('is_featured')->orderBy('sort_order')->limit(8)->get(),
+                'categories' => TemplateCategory::query()->where('is_active', true)->orderBy('sort_order')->get(),
                 'packages' => Package::query()->with('features')->where('is_active', true)
                     ->orderBy('sort_order')->get(),
                 'portfolios' => Portfolio::query()->where('is_active', true)->orderBy('sort_order')->limit(8)->get(),
@@ -49,6 +53,23 @@ class PublicCmsService
         });
 
         return (array) json_decode($cached, false, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public static function normalizeHomepageSections(?array $sections): array
+    {
+        if ($sections === null) {
+            return self::DEFAULT_HOME_SECTIONS;
+        }
+
+        $allowedSections = self::DEFAULT_HOME_SECTIONS;
+        $sections = array_values(array_filter(
+            $sections,
+            fn ($section) => is_string($section) && in_array($section, $allowedSections, true)
+        ));
+
+        return $sections === self::LEGACY_DEFAULT_HOME_SECTIONS
+            ? self::DEFAULT_HOME_SECTIONS
+            : $sections;
     }
 
     public function catalog(array $filters = []): LengthAwarePaginator

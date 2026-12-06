@@ -1,5 +1,11 @@
 # Batch 05 — Integration, QA & Deployment Audit
 
+## Batch 05.5 — Public Landing Page Update
+
+Homepage publik telah mendapat hero editorial dengan integrasi video lokal opsional, fallback poster/banner, CTA yang memakai route aplikasi, section CMS tambahan, katalog/paket dari sumber database, serta motion yang menghormati reduced-motion dan koneksi mobile. Navbar benar-benar transparan di atas video hero dan berubah solid saat halaman digulir; poster hero di-preload melalui `<link rel="preload" as="image">`. Tidak ada aset video wedding lokal saat implementasi (tidak dibuat file palsu), sehingga perilaku autoplay belum dapat diverifikasi; struktur siap terima `public/assets/videos/hero-wedding.mp4` dan `public/assets/images/hero-poster.webp`. Footage dan poster foto berlisensi masih dibutuhkan.
+
+`php artisan test` lulus (134 test, 1,117 assertion; satu risky test existing). `PublicCmsTest` (landing page): 16/16 test lulus, 92 assertion. `view:cache`, JavaScript syntax, PHP lint/Pint, route list, dan `git diff --check` lulus. Browser checks memakai SQLite sementara tanpa data seed: pada 1440/1280/768/390/360 tidak ada horizontal overflow, gambar gagal, atau page error; mobile menu dan reduced-motion diperiksa. Database MariaDB lokal `127.0.0.1:3306` menolak koneksi, sehingga data katalog/paket aktual tidak diuji visual di browser. Screenshot hero desktop/mobile ditangkap di sesi, tidak diekspor sebagai file. Preview showcase memakai route template aktual bila tersedia; screenshot dashboard/editor/manajemen tamu belum tersedia di aset repository dan tidak direka.
+
 ## Status ringkas
 
 **Status rilis: belum siap production.** Automated tests lulus dan alur user mencakup checkout Snap yang disimulasikan, webhook, pembuatan undangan, editor database-backed, tamu, RSVP, ucapan, serta kustomisasi visual berbasis schema template. Batch 04.2 verified the local XAMPP MariaDB runtime and basic desktop/mobile browser routes; current `php artisan migrate:status` reports 21/21 migrations `Ran`. Full browser mutations/uploads/RSVP, clean-MySQL migration execution, and production checks remain outstanding. Gallery images in the existing demo record currently return HTTP 403 because its stored placeholder paths do not exist on the public storage disk.

@@ -1,5 +1,35 @@
 # Development Progress
 
+## Batch 06 — UI/UX Friendly Landing Page Redesign & Refinement
+
+**Status: implementasi selesai; seluruh test suite lulus (137 test, 1.128 assertion). Visual QA browser belum dijalankan pada batch ini (tidak tersedia browser automation di lingkungan kerja).**
+
+### Audit UX yang ditemukan
+
+- **Critical**: banyak variabel CSS semantik (`--ivory`, `--ink`, `--gold`, `--gold-dark`, `--muted`, `--white`, `--beige`, `--champagne`, `--radius`, `--transition-fast`, `--success`, `--danger`) dipakai tetapi tidak pernah didefinisikan sehingga warna teks, aksen, dan transisi di seluruh halaman publik gagal dirender sesuai palet.
+- **Critical**: `AdminCmsController::updateHomepage` memvalidasi section terhadap daftar hard-coded yang tidak memuat `management`, sehingga menyimpan urutan homepage dari admin selalu menolak/menghapus section management showcase.
+- **Critical**: section statistik menampilkan kartu palsu ("Ulasan Positif —"), merender nilai `null` sebagai `0`, dan row statistik berada di luar `.container`.
+- **High**: urutan section default belum mengikuti user journey (social proof setelah management); navbar memiliki 6 menu tanpa active state; menu mobile homepage berlatar terang namun link berwarna putih; rasio kartu template tidak konsisten desktop/mobile; panel preview management showcase berada di bawah daftar 7 fitur pada mobile; features hanya 4 butir dengan Amplop Digital absen; scroll cue hero menunjuk anchor yang bisa hilang saat section CMS dinonaktifkan.
+- **Medium**: pilihan bisnis (template gratis / pembelian individual / paket premium) tidak dijelaskan di section harga homepage; tombol 42px di bawah target sentuh 44px; footer belum menampilkan WhatsApp dari pengaturan; link kategori template bergaya teks biasa.
+
+### Perubahan
+
+- `app/Services/PublicCmsService.php` — urutan default homepage mengikuti journey: hero → stats → brand → management → features → templates → showcase → how-to → pricing → portfolio → testimonials → faq → final-cta; normalizer memetakan dua default lama ke default baru tanpa menyentuh urutan kustom admin; method publik `allowedHomeSections()`; cache key dinaikkan ke v4.
+- `app/Http/Controllers/AdminCmsController.php` + `resources/views/admin/cms/index.blade.php` — validasi dan teks bantuan memakai daftar section terpusat (termasuk `management`).
+- `database/seeders/WebsiteSettingsSeeder.php` — urutan section seed mengikuti default baru.
+- `resources/views/layouts/public.blade.php` — menu 5 item (Beranda, Fitur, Template, Harga, FAQ) dengan `aria-current`/active state; footer menambah tautan WhatsApp yang dinormalisasi seperti halaman kontak.
+- Section homepage — `hero` (scroll cue dinamis mengikuti section aktif), `stats` (hanya angka nyata > 0, section disembunyikan bila kosong, berada di dalam container), `features` (6 kelompok manfaat), `pricing` (explainer tiga pilihan bisnis, tanpa mengubah logika harga/checkout).
+- `public/css/site.css` — alias variabel semantik dipetakan ke palet Elegant Champagne; target sentuh tombol 44px; kartu template ber-rasio 4:5 konsisten; grid fitur 3×2 dengan garis 1px; management showcase mobile (preview di atas + chip fitur horizontal snap-scroll); menu mobile homepage open-state berlatar terang dengan link gelap; chip filter kategori; style active/scrollspy navbar.
+- `public/js/home.js` — scrollspy menu navigasi dan penutupan menu mobile otomatis setelah tautan dipilih.
+- Test — `PublicCmsTest` menambah verifikasi urutan journey default dan stats tersembunyi tanpa data; `AdminManagementTest` menambah regresi penyimpanan section `management` lewat admin.
+
+### Verifikasi Batch 06
+
+- `php artisan test` — 137 test lulus, 1.128 assertion (1 risky test existing, tidak terkait perubahan).
+- PHP lint semua file yang diubah, `node --check public/js/home.js`, `php artisan view:cache`, dan Pint lulus.
+- Tidak ada perubahan pada autentikasi, permission, migrasi, checkout, harga, voucher, atau template undangan pelanggan.
+- Browser visual QA (desktop/mobile) belum dilakukan pada batch ini; verifikasi visual manual disarankan sebelum rilis.
+
 ## Batch 05.5 — Premium Public Landing Page
 
 **Status: implementasi selesai; uji layout browser lulus pada database sementara, tetapi data katalog dan video aktual belum tersedia untuk uji visual penuh.**

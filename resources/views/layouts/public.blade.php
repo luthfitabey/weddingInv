@@ -36,11 +36,10 @@
                 </button>
                 <div class="collapse navbar-collapse" id="publicNavigation">
                     <ul class="navbar-nav mx-auto mb-3 mb-lg-0 gap-lg-2">
-                        <li class="nav-item"><a class="nav-link" href="{{ route('public.home') }}#beranda">Beranda</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ route('public.templates') }}">Template</a></li>
+                        <li class="nav-item"><a class="nav-link{{ request()->routeIs('public.home') ? ' active' : '' }}"{{ request()->routeIs('public.home') ? ' aria-current="page"' : '' }} href="{{ route('public.home') }}#beranda">Beranda</a></li>
                         <li class="nav-item"><a class="nav-link" href="{{ route('public.home') }}#fitur">Fitur</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ route('public.home') }}#cara-kerja">Cara Kerja</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{{ route('public.pricing') }}">Harga</a></li>
+                        <li class="nav-item"><a class="nav-link{{ request()->routeIs('public.templates', 'public.template') ? ' active' : '' }}" href="{{ route('public.templates') }}">Template</a></li>
+                        <li class="nav-item"><a class="nav-link{{ request()->routeIs('public.pricing') ? ' active' : '' }}" href="{{ route('public.pricing') }}">Harga</a></li>
                         <li class="nav-item"><a class="nav-link" href="{{ route('public.home') }}#faq">FAQ</a></li>
                     </ul>
                     <div class="d-flex gap-2">
@@ -79,6 +78,18 @@
                     <div class="col-6 col-lg-3">
                         <h6>Bantuan</h6>
                         <a href="{{ route('public.contact') }}">Kontak</a>
+                        @php
+                            $footerWhatsappDigits = preg_replace('/\D+/', '', (string) ($siteSettings['brand.whatsapp'] ?? '')) ?? '';
+                            if (str_starts_with($footerWhatsappDigits, '00')) {
+                                $footerWhatsappDigits = substr($footerWhatsappDigits, 2);
+                            } elseif (str_starts_with($footerWhatsappDigits, '0')) {
+                                $footerWhatsappDigits = '62'.substr($footerWhatsappDigits, 1);
+                            } elseif (preg_match('/^8\d{7,12}$/', $footerWhatsappDigits)) {
+                                $footerWhatsappDigits = '62'.$footerWhatsappDigits;
+                            }
+                            $footerWhatsappUrl = preg_match('/^[1-9]\d{7,14}$/', $footerWhatsappDigits) ? 'https://wa.me/'.$footerWhatsappDigits : null;
+                        @endphp
+                        @if($footerWhatsappUrl)<a href="{{ $footerWhatsappUrl }}" target="_blank" rel="noopener">WhatsApp</a>@endif
                         <a href="{{ route('public.terms') }}">Syarat &amp; Ketentuan</a>
                         <a href="{{ route('public.privacy') }}">Kebijakan Privasi</a>
                         @foreach(['facebook' => 'Facebook', 'instagram' => 'Instagram', 'tiktok' => 'TikTok'] as $key => $label)

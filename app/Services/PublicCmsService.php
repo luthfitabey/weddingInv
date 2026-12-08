@@ -11,17 +11,23 @@ use App\Models\Setting;
 use App\Models\Template;
 use App\Models\TemplateCategory;
 use App\Models\Testimonial;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 
 class PublicCmsService
 {
-    public const CACHE_KEY = 'public.cms.home.v3';
+    public const CACHE_KEY = 'public.cms.home.v4';
 
     public const SETTINGS_CACHE_KEY = 'public.cms.settings.v1';
 
+    /**
+     * Default urutan section homepage mengikuti user journey:
+     * hero → social proof → management → features → templates → showcase →
+     * how-to → pricing → portfolio → testimonials → faq → final-cta.
+     */
     private const DEFAULT_HOME_SECTIONS = [
-        'hero', 'brand', 'stats', 'features', 'templates', 'showcase',
+        'hero', 'stats', 'brand', 'management', 'features', 'templates', 'showcase',
         'how-to', 'pricing', 'portfolio', 'testimonials', 'faq', 'final-cta',
     ];
 
@@ -29,6 +35,20 @@ class PublicCmsService
         'hero', 'stats', 'features', 'templates', 'how-to', 'pricing',
         'portfolio', 'testimonials', 'faq',
     ];
+
+    private const PREVIOUS_DEFAULT_HOME_SECTIONS = [
+        'hero', 'brand', 'management', 'stats', 'features', 'templates', 'showcase',
+        'how-to', 'pricing', 'portfolio', 'testimonials', 'faq', 'final-cta',
+    ];
+
+    /**
+     * Daftar section yang boleh dipakai pada konfigurasi homepage.
+     * Dipakai bersama oleh normalizer dan validasi admin agar tidak keluar jalur.
+     */
+    public static function allowedHomeSections(): array
+    {
+        return self::DEFAULT_HOME_SECTIONS;
+    }
 
     public function home(): array
     {
@@ -48,6 +68,8 @@ class PublicCmsService
                 'portfolios' => Portfolio::query()->where('is_active', true)->orderBy('sort_order')->limit(8)->get(),
                 'testimonials' => Testimonial::query()->where('is_active', true)->orderBy('sort_order')->limit(6)->get(),
                 'faqs' => Faq::query()->where('is_active', true)->orderBy('sort_order')->limit(6)->get(),
+                'registeredCustomersCount' => User::whereHas('roles', fn ($q) => $q->where('name', 'user'))->where('is_active', true)->count(),
+                'availableTemplatesCount' => Template::where('is_active', true)->where('publication_status', 'published')->count(),
                 'sections' => $sections,
             ], JSON_THROW_ON_ERROR);
         });
@@ -67,9 +89,11 @@ class PublicCmsService
             fn ($section) => is_string($section) && in_array($section, $allowedSections, true)
         ));
 
-        return $sections === self::LEGACY_DEFAULT_HOME_SECTIONS
-            ? self::DEFAULT_HOME_SECTIONS
-            : $sections;
+        return match (true) {
+            $sections === self::LEGACY_DEFAULT_HOME_SECTIONS,
+            $sections === self::PREVIOUS_DEFAULT_HOME_SECTIONS => self::DEFAULT_HOME_SECTIONS,
+            default => $sections,
+        };
     }
 
     public function catalog(array $filters = []): LengthAwarePaginator

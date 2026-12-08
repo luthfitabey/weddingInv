@@ -4,6 +4,20 @@
             <x-page-header eyebrow="Harga dan paket" title="Pilih yang sesuai untuk hari istimewa Anda." subtitle="Harga paket di bawah mengikuti pengaturan aktif Elea's Invitation." :heading-level="2" />
             <a class="text-link" href="{{ route('public.pricing') }}">Bandingkan paket <i class="bi bi-arrow-right"></i></a>
         </div>
+        <div class="pricing-choices" data-reveal aria-label="Tiga cara memperoleh undangan Elea's Invitation">
+            <div class="pricing-choice">
+                <h3>Template gratis</h3>
+                <p>Tanpa biaya. Daftar akun, pilih template berlabel Gratis di katalog, lalu mulai susun undangan Anda.</p>
+            </div>
+            <div class="pricing-choice">
+                <h3>Template individual</h3>
+                <p>Template berbayar dibeli per desain. Harga tertera jelas di kartu dan halaman detail sebelum checkout.</p>
+            </div>
+            <div class="pricing-choice">
+                <h3>Paket premium</h3>
+                <p>Berlangganan dengan kuota undangan, tamu, dan galeri sesuai masing-masing paket. Masa aktif mengikuti durasi paket.</p>
+            </div>
+        </div>
         <div class="row g-4 mt-2">
             @forelse($packages as $package)
                 <div class="col-md-6 col-xl-4" data-reveal>
@@ -26,6 +40,6 @@
                 <div class="col-12"><x-empty-state title="Paket belum tersedia" message="Informasi paket akan tampil setelah dikonfigurasi." /></div>
             @endforelse
         </div>
-        <p class="pricing-footnote">Template gratis dan berbayar dapat ditemukan di <a href="{{ route('public.templates') }}">katalog template</a>. Rincian harga setiap template tercantum di halaman detailnya.</p>
+        <p class="pricing-footnote">Lihat contoh desain dan harga setiap template di <a href="{{ route('public.templates') }}">katalog template</a>.</p>
     </div>
 </section>

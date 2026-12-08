@@ -49,6 +49,24 @@ class PublicCmsTest extends TestCase
         }
     }
 
+    public function test_default_homepage_follows_the_recommended_user_journey(): void
+    {
+        $sections = PublicCmsService::normalizeHomepageSections(null);
+
+        $this->assertSame('hero', $sections[0]);
+        $this->assertSame('final-cta', $sections[count($sections) - 1]);
+        $this->assertLessThan(array_search('management', $sections, true), array_search('stats', $sections, true));
+        $this->assertLessThan(array_search('how-to', $sections, true), array_search('templates', $sections, true));
+        $this->assertLessThan(array_search('final-cta', $sections, true), array_search('faq', $sections, true));
+    }
+
+    public function test_stats_section_is_hidden_when_there_is_no_real_data(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('Elea dalam Angka');
+    }
+
     public function test_legacy_default_homepage_sections_are_upgraded_without_overriding_custom_order(): void
     {
         Setting::query()->create([

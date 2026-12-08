@@ -46,4 +46,40 @@
             observer.observe(element);
         });
     }
+
+    // Scrollspy: tandai menu navigasi yang sesuai dengan section yang terlihat.
+    const navLinks = Array.prototype.slice.call(
+        document.querySelectorAll('.public-navbar .navbar-nav .nav-link[href*="#"]')
+    );
+    const spyTargets = [];
+    navLinks.forEach(function (link) {
+        const hash = (link.getAttribute('href') || '').split('#').pop();
+        const target = hash ? document.getElementById(hash) : null;
+        if (target) {
+            spyTargets.push({ link: link, hash: hash });
+        }
+    });
+    if (spyTargets.length && 'IntersectionObserver' in window) {
+        const spy = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) return;
+                spyTargets.forEach(function (item) {
+                    item.link.classList.toggle('is-active', item.hash === entry.target.id);
+                });
+            });
+        }, { rootMargin: '-45% 0px -50% 0px' });
+        spyTargets.forEach(function (item) {
+            spy.observe(document.getElementById(item.hash));
+        });
+    }
+
+    // Tutup menu mobile setelah tautan navigasi dipilih.
+    const collapseElement = document.getElementById('publicNavigation');
+    if (collapseElement && window.bootstrap) {
+        collapseElement.addEventListener('click', function (event) {
+            if (!event.target.closest('.nav-link')) return;
+            const instance = bootstrap.Collapse.getOrCreateInstance(collapseElement, { toggle: false });
+            instance.hide();
+        });
+    }
 }());

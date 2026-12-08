@@ -52,6 +52,7 @@ class AdminCmsController extends Controller
             'editing' => $editing,
             'resources' => array_merge(array_keys(self::RESOURCES), ['homepage']),
             'sections' => $this->homepageSections(),
+            'availableSections' => PublicCmsService::allowedHomeSections(),
         ]);
     }
 
@@ -104,7 +105,7 @@ class AdminCmsController extends Controller
 
     public function updateHomepage(Request $request): RedirectResponse
     {
-        $allowed = ['hero', 'brand', 'stats', 'features', 'templates', 'showcase', 'how-to', 'pricing', 'portfolio', 'testimonials', 'faq', 'final-cta'];
+        $allowed = PublicCmsService::allowedHomeSections();
         $attributes = $request->validate(['sections_text' => ['required', 'string', 'max:1000']]);
         $sections = array_values(array_filter(array_map('trim', preg_split('/\\R/', $attributes['sections_text']) ?: [])));
         Validator::make(['sections' => $sections], [

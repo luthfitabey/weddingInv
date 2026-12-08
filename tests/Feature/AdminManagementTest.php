@@ -16,6 +16,7 @@ use App\Models\TemplateCategory;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
+use App\Services\AccessService;
 use App\Services\OrderService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;
@@ -246,7 +247,7 @@ class AdminManagementTest extends TestCase
 
         $template->update(['usage_quota' => 9]);
         $order->update(['status' => OrderStatus::Paid, 'paid_at' => now()]);
-        app(\App\Services\AccessService::class)->activatePaidOrder($order);
+        app(AccessService::class)->activatePaidOrder($order);
 
         $this->actingAs($user)->post(route('invitation.create'), ['template_id' => $template->id])->assertRedirect();
         $this->post(route('invitation.create'), ['template_id' => $template->id])->assertRedirect();
@@ -321,6 +322,25 @@ class AdminManagementTest extends TestCase
         $this->put(route('admin.settings.update'), ['brand_name' => 'Other Brand'])->assertSessionHasErrors('brand_name');
         $this->assertGreaterThanOrEqual(2, AdminActivityLog::query()->where('actor_id', $admin->id)->count());
         $this->get(route('admin.audit.index'))->assertOk()->assertSee('admin.cms.store');
+    }
+
+    public function test_homepage_section_order_update_supports_management_section(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin);
+
+        $this->put(route('admin.cms.homepage.update'), [
+            'sections_text' => "hero\nmanagement\nfaq",
+        ])->assertRedirect();
+
+        $this->assertSame(
+            ['hero', 'management', 'faq'],
+            json_decode(Setting::where('key', 'homepage.sections')->value('value'), true)
+        );
+
+        $this->get(route('public.home'))
+            ->assertOk()
+            ->assertSee('Semua kebutuhan undangan, dalam satu dashboard.');
     }
 
     public function test_admin_cannot_publish_the_unreviewed_legal_draft_placeholder(): void

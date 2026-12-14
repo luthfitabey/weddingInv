@@ -1,0 +1,12 @@
+{
+    "schema_version": 2,
+    "commit": "76c95f05569ea3d01731a2e07b463ee54879558d",
+    "indexed_at": "2026-12-14T06:45:49Z",
+    "project": "Eleas-Invitation",
+    "nodes": 2139,
+    "edges": 6877,
+    "original_size": 7208960,
+    "compressed_size": 1149032,
+    "compression_level": 9,
+    "reconcile_basis": "git-clean-head"
+}

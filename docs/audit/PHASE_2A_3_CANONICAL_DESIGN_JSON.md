@@ -124,49 +124,49 @@ The canonical Design JSON root structure consists of these fields in order:
 | Field | Value |
 |-------|-------|
 | Type | text |
-| Status | READY |
-| Data source | `InvitationContent.data[tab]` |
+| Status | PARTIAL |
+| Data source | `InvitationContent.data[tab]` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | InvitationContent |
 | Binding field | tab-specific data (key matches component.key) |
 | Value type | String |
 | Default | Empty string `''` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:441-442 |
-| Output | `<span class="invitation-field-value">{nl2br(e($value))}</span>` |
-| Security | `e()` escaping, validated by `inspectSource()` |
-| Limitation | Hanya string tunggal, tidak支持 rich text formatting |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 447-449) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-text"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{nl2br(e($value))}</div></div>` |
+| Security | `e()` escaping pada label dan nilai, `nl2br()` untuk newline, divisi oleh `inspectSource()` gate |
+| Limitation | Output adalah teks statis yang di-escape. Tidak ada rich text formatting. Tidak ada data binding registry di dalam renderer — `$values[$component['key']]` disiapkan oleh caller di luar renderer. |
 
 ### 5.2 textarea
 | Field | Value |
 |-------|-------|
 | Type | textarea |
-| Status | READY |
-| Data source | `InvitationContent.data[tab]` |
+| Status | PARTIAL |
+| Data source | `InvitationContent.data[tab]` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | InvitationContent |
 | Binding field | tab-specific data (key matches component.key) |
 | Value type | String |
 | Default | Empty string `''` |
 | Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:441-442 |
-| Output | `<span class="invitation-field-value">{nl2br(e($value))}</span>` |
-| Security | `e()` escaping, validated by `inspectSource()` |
-| Limitation | Hanya string tunggal, tidak ada editor rich text |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-textarea"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{nl2br(e($value))}</div></div>` |
+| Security | `e()` escaping pada label dan nilai, `nl2br()` untuk newline |
+| Limitation | Output adalah teks statis yang di-escape. Tidak ada editor textarea yang benar, output identik dengan text component. Tidak ada data binding registry di dalam renderer. |
 
 ### 5.3 rich_text
 | Field | Value |
 |-------|-------|
 | Type | rich_text |
-| Status | READY WITH LIMITATION |
-| Data source | `InvitationContent.data[tab]` |
+| Status | PARTIAL |
+| Data source | `InvitationContent.data[tab]` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | InvitationContent |
 | Binding field | tab-specific data (key matches component.key) |
 | Value type | String |
 | Default | Empty string `''` |
 | Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:441-442 |
-| Output | `<span class="invitation-field-value">{nl2br(e($value))}</span>` |
-| Security | `e()` escaping, validated by `inspectSource()` |
-| Limitation | Hanya escaping string, tidak ada fitur editor rich text. Output sama dengan text component.
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-rich_text"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{nl2br(e($value))}</div></div>` |
+| Security | `e()` escaping pada label dan nilai |
+| Limitation | **Tidak ada penanganan khusus untuk rich_text** — `renderComponent()` treats it identik dengan `text` (fall through ke `is_scalar($value)` baris 441-442). Tidak ada sanitasi HTML khusus, tidak ada editor rich text, output sama persis dengan text component. |
 
 ### 5.4 image
 | Field | Value |
@@ -204,65 +204,65 @@ The canonical Design JSON root structure consists of these fields in order:
 | Field | Value |
 |-------|-------|
 | Type | date |
-| Status | READY |
-| Data source | `InvitationEvent.starts_at` |
+| Status | PARTIAL |
+| Data source | `InvitationEvent.starts_at` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | InvitationEvent |
 | Binding field | starts_at (datetime) |
 | Value type | String (ISO format) |
 | Default | Empty string `''` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:439-440 |
-| Output | `<time datetime="2026-12-13T14:30:00">13 Desember 2026</time>` |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 439-440) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-date"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value"><time datetime="{e($value)}">{e($value)}</time></div></div>` |
 | Security | `e()` escaping, `datetime` value validated |
-| Limitation | Hanya menampilkan tanggal statis, tidak ada picker atau live update |
+| Limitation | Hanya menampilkan tanggal statis via `<time>` tag, tidak ada date picker, tidak ada live update, tidak ada hitungan mundur |
 
 ### 5.7 time
 | Field | Value |
 |-------|-------|
 | Type | time |
-| Status | READY |
-| Data source | `InvitationEvent.starts_at` |
+| Status | PARTIAL |
+| Data source | `InvitationEvent.starts_at` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | InvitationEvent |
 | Binding field | starts_at (datetime) |
 | Value type | String (time format) |
 | Default | Empty string `''` |
 | Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:439-440 |
-| Output | `<time>14:30</time>` (hanya time portion) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-time"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value"><time>{e($value)}</time></div></div>` |
 | Security | `e()` escaping |
-| Limitation | Hanya menampilkan waktu statis, tidak ada live clock |
+| Limitation | Hanya menampilkan waktu statis via `<time>` tag, tidak ada live clock, tidak ada picker |
 
 ### 5.8 datetime
 | Field | Value |
 |-------|-------|
 | Type | datetime |
-| Status | READY |
-| Data source | `InvitationEvent.starts_at` |
+| Status | PARTIAL |
+| Data source | `InvitationEvent.starts_at` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | InvitationEvent |
 | Binding field | starts_at (datetime) |
 | Value type | String (ISO datetime) |
 | Default | Empty string `''` |
 | Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:439-440 |
-| Output | `<time datetime="2026-12-13T14:30:00">13 Des 2026 14:30</time>` |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-datetime"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value"><time datetime="{e($value)}">{e($value)}</time></div></div>` |
 | Security | `e()` escaping |
-| Limitation | Hanya menampilkan datetime statis, tidak ada live updating |
+| Limitation | Hanya menampilkan datetime statis via `<time>` tag, tidak ada live updating |
 
 ### 5.9 location
 | Field | Value |
 |-------|-------|
 | Type | location |
-| Status | READY |
-| Data source | `InvitationContent.data['lokasi']` |
+| Status | PARTIAL |
+| Data source | `InvitationContent.data['lokasi']` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | InvitationContent |
 | Binding field | 'lokasi' tab-specific data |
 | Value type | String (alamat teks) |
 | Default | Empty string `''` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:441-442 |
-| Output | `<span class="invitation-field-value">Jakarta, Indonesia</span>` |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 441-442) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-location"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{e($value)}</div></div>` |
 | Security | `e()` escaping, validated by `inspectSource()` |
-| Limitation | Hanya teks alamat, tidak ada integrasi map interaktif |
+| Limitation | Hanya teks alamat yang di-escape, tidak ada integrasi map interaktif, tidak ada validasi koordinat |
 
 ### 5.10 google_maps
 | Field | Value |
@@ -274,9 +274,9 @@ The canonical Design JSON root structure consists of these fields in order:
 | Binding field | maps_url (URL string) |
 | Value type | String (URL) |
 | Default | Empty string `''` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:433-436 |
-| Output | `<a href="URL" target="_blank" rel="noopener noreferrer">URL</a>` |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 433-436) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-google_maps"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value"><a href="{e($value)}" target="_blank" rel="noopener noreferrer">{e($value)}</a></div></div>` |
 | Security | Validasi melalui `safeUrl()` — hanya https:// atau http:// yang diizinkan |
 | Limitation | Hanya link tautan, tidak ada map interaktif Google Maps |
 
@@ -284,98 +284,98 @@ The canonical Design JSON root structure consists of these fields in order:
 | Field | Value |
 |-------|-------|
 | Type | countdown |
-| Status | READY WITH LIMITATION |
-| Data source | `InvitationEvent.starts_at` |
+| Status | PARTIAL |
+| Data source | `InvitationEvent.starts_at` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | InvitationEvent |
 | Binding field | starts_at (datetime target) |
 | Value type | String |
 | Default | Empty string `''` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:439-440 |
-| Output | `<time>X hari Y jam Z menit tersisa</time>` (static countdown calculation) |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 439-440) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-countdown"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value"><time>{e($value)}</time></div></div>` |
 | Security | `e()` escaping |
-| Limitation | Countdown statis saat rendering, tidak ada live ticking/real-time update. Hanya menampilkan durasi hingga waktu starts_at |
+| Limitation | Output statis saat rendering via `<time>` tag, tidak ada live ticking/real-time update, tidak ada hitungan mundur otomatis |
 
 ### 5.12 love_story
 | Field | Value |
 |-------|-------|
 | Type | love_story |
-| Status | READY |
-| Data source | `Invitation.stories()` (HasMany relation) |
+| Status | PARTIAL |
+| Data source | `Invitation.stories()` (HasMany relation) (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | Invitation model |
 | Binding field | stories' body field |
 | Value type | String |
 | Default | Empty string `''` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:441-442 |
-| Output | `<span class="invitation-field-value">{body content}</span>` |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 441-442) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-love_story"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{nl2br(e($value))}</div></div>` |
 | Security | `e()` escaping, validated by `inspectSource()` |
-| Limitation | Hanya teks dari story body, tidak ada formatting rich text |
+| Limitation | Hanya teks dari story body yang di-escape, tidak ada formatting rich text, tidak ada storytelling interaktif |
 
 ### 5.13 RSVP
 | Field | Value |
 |-------|-------|
 | Type | rsvp |
-| Status | READY WITH LIMITATION |
-| Data source | `Invitation.rsvp_enabled` + `InvitationGuest.rsvp_status` |
+| Status | PARTIAL |
+| Data source | `Invitation.rsvp_enabled` + `InvitationGuest.rsvp_status` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | Invitation + InvitationGuest |
 | Binding field | rsvp_enabled (boolean), rsvp_status (per guest) |
 | Value type | Boolean (dirasam ke "Ya"/"Belum") |
 | Default | "Belum" |
-| Null behavior | Jika rsvp_enabled=false → "Belum"; jika null → "Belum" |
-| Renderer | `renderComponent()` DynamicTemplateService.php:437-438 |
-| Output | `"Ya"` jika value dalam [true, 1, '1', 'yes']; "Belum" sebaliknya |
+| Null behavior | Jika rsvp_enabled=false → "Belum"; jika null → "Belum" (`renderComponent()` baris 437-438) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-rsvp"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{e($value)}</div></div>` where value is "Ya" or "Belum" |
 | Security | Validated by `inspectSource()`, `e()` escaping |
-| Limitation | Hanya status Ya/Belum, tidak ada form submit melalui Design JSON. Workflow RSVP terpisah. |
+| Limitation | Hanya status Ya/Belum yang di-escape, tidak ada form submit melalui Design JSON. Workflow RSVP (guest token, submit, status tracking) terpisah dari renderer. |
 
 ### 5.14 guest_wishes
 | Field | Value |
 |-------|-------|
 | Type | guest_wishes |
-| Status | READY |
-| Data source | `Invitation.wishes()` dengan status=approved |
+| Status | PARTIAL |
+| Data source | `Invitation.wishes()` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | Invitation model |
-| Binding field | wishes dengan status approved |
-| Value type | String (body of approved wishes) |
+| Binding field | wishes body (status filtering dilakukan oleh caller, bukan renderer) |
+| Value type | String |
 | Default | Empty string `''` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:441-442 |
-| Output | `<span class="invitation-field-value">{body}</span>` |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 441-442) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-guest_wishes"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{nl2br(e($value))}</div></div>` |
 | Security | `e()` escaping, validated by `inspectSource()` |
-| Limitation | Hanya wishes dengan status approved, wishes pending/ditolak tidak ditampilkan |
+| Limitation | **Renderer tidak filter wishes berdasarkan status approved** — `renderComponent()` hanya meng-output nilai apa pun yang diberikan caller. Filtering status=approved harus dilakukan oleh caller sebelum melewatkan nilai ke renderer. Hanya teks yang di-escape, tidak ada daftar wishes interaktif. |
 
 
 ### 5.15 bank_account
 | Field | Value |
 |-------|-------|
 | Type | bank_account |
-| Status | READY |
-| Data source | `Invitation.giftAccounts()` (HasMany relation) |
+| Status | PARTIAL |
+| Data source | `Invitation.giftAccounts()` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | Invitation model |
 | Binding field | account_number dan field lainnya dari GiftAccount |
 | Value type | String (detail akun) |
 | Default | Empty string `''` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:441-442 |
-| Output | `<span class="invitation-field-value">{detail akun}</span>` |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 441-442) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-bank_account"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{e($value)}</div></div>` |
 | Security | `e()` escaping, validated by `inspectSource()` |
-| Limitation | Hanya menampilkan detail akun, tidak ada form transfer atau pembayaran |
+| Limitation | Hanya menampilkan detail akun yang di-escape, tidak ada form transfer, tidak ada fitur pembayaran, tidak ada integrasi gateway |
 
 ### 5.16 gift
 | Field | Value |
 |-------|-------|
 | Type | gift |
-| Status | READY |
-| Data source | `Invitation.giftAccounts()` (HasMany relation) |
+| Status | PARTIAL |
+| Data source | `Invitation.giftAccounts()` (nilai disiapkan oleh caller, bukan renderer) |
 | Binding source | Invitation model |
-| Binding field | array of GiftAccount records |
-| Value type | Array (diproses menjadi string per item) |
-| Default | Empty array `[]` |
-| Null behavior | Returns empty string `''`, renders nothing |
-| Renderer | `renderComponent()` DynamicTemplateService.php:441-442 |
-| Output | `<span class="invitation-field-value">{detail}</span>` per gift account |
+| Binding field | array of GiftAccount records (diproses menjadi string oleh caller) |
+| Value type | String (per item, diproses oleh caller) |
+| Default | Empty string `''` |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 441-442) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-gift"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value">{e($value)}</div></div>` |
 | Security | `e()` escaping, validated by `inspectSource()` |
-| Limitation | Hanya menampilkan info gift, tidak ada fitur pembelian atau request |
+| Limitation | Hanya menampilkan info gift yang di-escape, tidak ada fitur pembelian, tidak ada request gift, tidak ada integrasi keranjang belanja |
 
 ### 5.17 music_library
 | Field | Value |
@@ -397,6 +397,18 @@ The canonical Design JSON root structure consists of these fields in order:
 | Field | Value |
 |-------|-------|
 | Type | video |
+| Status | READY |
+| Data source | `InvitationContent.data[tab]` (nilai disiapkan oleh caller, bukan renderer) |
+| Binding source | InvitationContent |
+| Binding field | URL string |
+| Value type | String (URL) |
+| Default | Empty string `''` |
+| Null behavior | Returns empty string `''`, renders nothing (`renderComponent()` baris 433-436) |
+| Renderer | `renderComponent()` DynamicTemplateService.php:421-452 |
+| Output | `<div class="invitation-field invitation-field-video"><span class="invitation-field-label">{escaped label}</span><div class="invitation-field-value"><a href="{e($value)}" target="_blank" rel="noopener noreferrer">{e($value)}</a></div></div>` |
+| Security | Validasi melalui `safeUrl()` — hanya https:// atau http:// yang diizinkan |
+| Limitation | Hanya link tautan video, tidak ada player video embed, tidak ada streaming |
+
 ## 6. Binding Contract
 
 ### 6.1 Explicit Allowlist for Each Binding
@@ -458,18 +470,12 @@ Setiap binding wajib memiliki:
 | Boolean false/0/'0' | Render "Belum" (for rsvp) or empty (for others) |
 | Array empty `[]` | Render nothing (empty string returned) |
 
-| Status | READY |
-| Data source | `InvitationContent.data[tab]` (URL string) |
-| Binding source | InvitationContent |
-| Binding field | URL string |
-| Value type | String (URL) |
+## 7. Visual Contract
 | Default | Empty string `''` |
 | Null behavior | Returns empty string `''`, renders nothing |
 | Renderer | `renderComponent()` DynamicTemplateService.php:433-436 |
 | Output | `<a href="URL" target="_blank" rel="noopener noreferrer">URL</a>` |
 | Security | Validasi melalui `safeUrl()` — hanya https:// atau http:// yang diizinkan |
-| Limitation | Hanya link tautan video, tidak ada player video embed |
-
 ## 7. Visual Contract
 
 ### 7.1 Global Template Visual Settings

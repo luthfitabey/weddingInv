@@ -1,0 +1,543 @@
+/*
+ * Guided Invitation Builder — layout foundation (Phase 3.2).
+ *
+ * Scope: everything is nested under `.guided-builder` (the additive root that
+ * wraps the existing editor markup). No element, class or selector outside that
+ * root is affected, and no existing `user-dashboard.css` rule is redefined —
+ * the sidebar buttons keep their original `.editor-tabs button` styling.
+ *
+ * Design tokens come from `user-dashboard.css` :root (--ink, --muted, --gold,
+ * --gold-dark, --green, --line). No dimension of the existing editor grid
+ * (`.editor-layout` columns, heights, breakpoints) is hardcoded here; the
+ * third column widths stay owned by `user-dashboard.css`.
+ *
+ * No animation, no `overflow-x: hidden`, no global selectors. Mobile
+ * refinement (chip rail, accordion, bottom sheet) is Phase 3.5; the rules here
+ * are only the desktop layout foundation plus the wrapping safety needed for
+ * long task labels.
+ */
+
+.guided-builder {
+    min-width: 0;
+}
+
+/* Central content area marker; keeps the existing grid cell behaviour intact. */
+.guided-builder .guided-builder-content {
+    min-width: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * Stage / task sidebar
+ * ------------------------------------------------------------------------- */
+
+.guided-builder .guided-stages {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.guided-builder .guided-stage {
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.guided-builder .guided-stage-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    color: var(--ink);
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+/* Disclosure affordance (a flex <summary> drops the native marker). */
+.guided-builder .guided-stage-head::after {
+    content: "\25BE";
+    flex: none;
+    color: var(--muted);
+    font-size: .6rem;
+}
+
+.guided-builder .guided-stage:not([open]) .guided-stage-head::after {
+    content: "\25B8";
+}
+
+.guided-builder .guided-stage-number {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #f2eee5;
+    color: var(--muted);
+    font-size: .6rem;
+    font-weight: 700;
+}
+
+.guided-builder .guided-stage-title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.guided-builder .guided-stage-hint {
+    margin: 0 8px 6px;
+    color: var(--muted);
+    font-size: .62rem;
+    line-height: 1.35;
+}
+
+/* Stage that currently owns the active canonical tab (progressive enhancement:
+   browsers without :has() simply never see a stage highlight). */
+.guided-builder .guided-stage:has([data-editor-tab].active) {
+    border-color: var(--gold);
+}
+
+.guided-builder .guided-stage:has([data-editor-tab].active) > .guided-stage-head {
+    background: #f6f0e4;
+}
+
+.guided-builder .guided-stage:has([data-editor-tab].active) .guided-stage-number {
+    background: var(--gold);
+    color: #fff;
+}
+
+/* Task checklist (labels/metadata only — no completion state in Phase 3.2). */
+.guided-builder .guided-stage-tasks {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0 8px 6px;
+    list-style: none;
+}
+
+.guided-builder .guided-task {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    border-radius: 6px;
+    padding: 3px 4px;
+    color: var(--muted);
+    font-size: .64rem;
+    line-height: 1.35;
+}
+
+.guided-builder .guided-task-id {
+    flex: none;
+    min-width: 20px;
+    color: var(--gold-dark);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.guided-builder .guided-task-label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.guided-builder .guided-task-status {
+    flex: none;
+    border-radius: 999px;
+    padding: 1px 6px;
+    background: #f1eee8;
+    color: #696158;
+    font-size: .56rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.guided-builder .guided-task-status[data-guide-level="required"] {
+    background: #f4ead5;
+    color: var(--gold-dark);
+}
+
+.guided-builder .guided-task-status[data-guide-level="recommended"] {
+    background: #edf2ec;
+    color: var(--green);
+}
+
+/* Canonical tab buttons: only the wrapping is added, button styling stays in
+   `user-dashboard.css` (`.editor-tabs button`, produced by editor.blade.php). */
+.guided-builder .guided-stage-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 0 4px 6px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Phase 3.3 — tutorial engine UI (launcher, mode control, popover, spotlight)
+ * ------------------------------------------------------------------------- */
+
+/* Scoped utility: `hidden` must win over the project's own button display rules. */
+.guided-builder [hidden],
+.guided-builder .guide-controls [hidden],
+.guided-builder .guide-popover [hidden] {
+    display: none;
+}
+
+.guided-builder .guide-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 10px;
+}
+
+.guided-builder .guide-controls .btn {
+    gap: 6px;
+}
+
+/* Active task in the stage sidebar (navigation stays on the canonical tab buttons). */
+.guided-builder .guided-task.is-active {
+    background: #f6f0e4;
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.guided-builder .guided-task.is-active .guided-task-id {
+    color: var(--gold-dark);
+}
+
+/* Spotlight: outline only — no layout shift, no pointer blocking, no scrim. */
+.guided-builder .guide-target {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+    border-radius: 10px;
+}
+
+.guided-builder .guide-popover {
+    position: fixed;
+    z-index: 80;
+    width: min(320px, calc(100vw - 16px));
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    padding: 14px;
+    box-shadow: 0 12px 32px rgba(43, 38, 32, .18);
+}
+
+.guided-builder .guide-popover-eyebrow {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: .62rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+
+.guided-builder .guide-popover-title {
+    margin: 0 0 6px;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 1.15rem;
+    line-height: 1.2;
+}
+
+.guided-builder .guide-popover-body {
+    margin: 0;
+    color: var(--muted);
+    font-size: .74rem;
+    line-height: 1.45;
+}
+
+.guided-builder .guide-popover-status {
+    margin: 8px 0 0;
+    color: var(--green);
+    font-size: .66rem;
+}
+
+.guided-builder .guide-popover-status:empty {
+    display: none;
+}
+
+.guided-builder .guide-popover-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.guided-builder .guide-popover-actions button {
+    min-height: 40px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    padding: 6px 10px;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.guided-builder .guide-popover-actions button:hover {
+    border-color: var(--gold);
+    color: var(--gold-dark);
+}
+
+.guided-builder .guide-popover-actions [data-guide-finish] {
+    margin-left: auto;
+    color: var(--muted);
+}
+
+/* ---------------------------------------------------------------------------
+ * Phase 3.4 — server-evaluated progress, completion state and gating
+ * ------------------------------------------------------------------------- */
+
+/* Progress summary (markup rendered from the authoritative manifest). */
+.guided-builder .guide-progress {
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 11px;
+    background: #fffdf9;
+}
+
+.guided-builder .guide-progress-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 6px;
+}
+
+.guided-builder .guide-progress-title {
+    color: var(--muted);
+    font-size: .66rem;
+    font-weight: 700;
+}
+
+.guided-builder .guide-progress-percent {
+    color: var(--ink);
+    font-size: .95rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.guided-builder .guide-progress-track {
+    height: 7px;
+    border-radius: 999px;
+    background: #efe9dd;
+    overflow: hidden;
+}
+
+.guided-builder .guide-progress-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--gold);
+}
+
+.guided-builder .guide-progress-counts,
+.guided-builder .guide-progress-ready {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: .66rem;
+    line-height: 1.4;
+}
+
+.guided-builder .guide-progress-ready.is-ready {
+    color: var(--green);
+    font-weight: 700;
+}
+
+/* Completion marker in the task list: glyph + class, never colour alone. */
+.guided-builder .guided-task-check {
+    flex: none;
+    width: 1.1em;
+    color: var(--muted);
+    font-size: .7rem;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.guided-builder .guided-task.is-done .guided-task-check {
+    color: var(--green);
+}
+
+.guided-builder .guided-task.is-done .guided-task-label {
+    color: var(--ink);
+}
+
+/* Gate explanation inside the popover. */
+.guided-builder .guide-popover-gate {
+    margin: 8px 0 0;
+    border-left: 3px solid var(--gold);
+    padding-left: 8px;
+    color: var(--ink);
+    font-size: .68rem;
+    line-height: 1.4;
+}
+
+.guided-builder .guide-popover-gate:empty {
+    display: none;
+}
+
+.guided-builder .guide-popover-actions button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.guided-builder .guide-popover-actions button:disabled:hover {
+    border-color: var(--line);
+    color: var(--ink);
+}
+
+/* Focus visibility for the tutorial controls (the global :focus-visible stays). */
+.guided-builder .guide-controls .btn:focus-visible,
+.guided-builder .guide-popover-actions button:focus-visible {
+    outline: 3px solid rgba(176, 141, 87, .45);
+    outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Phase 3.5 — responsive refinement (tablet ≤767px, mobile ≤575px)
+ *
+ * Breakpoints mirror `public/css/user-dashboard.css` (`:16` 1100px, `:17`
+ * 900px, `:18` 575px) so this layer switches at the same widths as the editor
+ * grid it lives inside. Desktop (≥768px) is intentionally not redefined, no
+ * horizontal-overflow suppression is used anywhere, and every selector stays
+ * under `.guided-builder`.
+ * ------------------------------------------------------------------------- */
+
+@media (max-width: 767px) {
+    /* The desktop sidebar is a tall column: on tablet/mobile it becomes a
+       wrapping stage-chip rail with the single open stage beneath the chips. */
+    .guided-builder .guided-stages {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 6px;
+    }
+
+    .guided-builder .guided-stage {
+        flex: 0 1 auto;
+        max-width: 100%;
+    }
+
+    .guided-builder .guided-stage-head {
+        min-height: 44px;
+        padding: 8px 10px;
+    }
+
+    /* The open stage takes the full rail width and is ordered after the chips
+       (the chip rail reads as a stack of compact stage toggles). */
+    .guided-builder .guided-stage[open] {
+        order: 1;
+        flex: 1 0 100%;
+        min-width: 0;
+    }
+
+    .guided-builder .guided-stage[open] > .guided-stage-head {
+        border-bottom: 1px solid var(--line);
+        border-radius: 10px 10px 0 0;
+    }
+
+    .guided-builder .guided-stage-tabs {
+        padding: 0 8px 8px;
+    }
+
+    /* Touch targets: the canonical tab buttons and tutorial controls reach the
+       44px minimum (audit §16) without changing their behaviour. */
+    .guided-builder .editor-tabs button {
+        min-height: 44px;
+        min-width: 0;
+        font-size: .76rem;
+    }
+
+    .guided-builder .guide-controls .btn,
+    .guided-builder .guide-popover-actions button {
+        min-height: 44px;
+    }
+
+    /* Bottom sheet: the popover stops floating beside the field and docks to the
+       viewport bottom, honouring the safe-area inset. `positionPopover()` in
+       invitation-guide.js clears its inline coordinates in this mode. */
+    .guided-builder .guide-popover {
+        left: 0;
+        right: 0;
+        top: auto;
+        bottom: 0;
+        width: auto;
+        max-width: none;
+        max-height: 40vh;
+        overflow-y: auto;
+        border-radius: 14px 14px 0 0;
+        padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+        box-shadow: 0 -12px 32px rgba(43, 38, 32, .22);
+    }
+
+    .guided-builder .guide-popover-actions [data-guide-finish] {
+        margin-left: 0;
+    }
+}
+
+/* Tablet only: the legacy grid keeps a 170px sidebar column here, which is too
+   narrow for the stage rail — stack sidebar, form and preview instead. */
+@media (min-width: 576px) and (max-width: 767px) {
+    .guided-builder .editor-layout {
+        display: block;
+        height: auto;
+    }
+
+    .guided-builder .editor-tabs {
+        max-height: none;
+        overflow-y: visible;
+        margin-bottom: 10px;
+    }
+
+    .guided-builder .editor-form-panel {
+        margin-bottom: 10px;
+    }
+}
+
+/* Mobile (≤575px, same breakpoint as `user-dashboard.css:18`). */
+@media (max-width: 575px) {
+    /* Scoped override of the legacy `.editor-tabs{max-height:230px}` cap: the
+       folded stage rail is short, and the open stage must not scroll inside a
+       230px box. Other pages never use `.editor-tabs`. */
+    .guided-builder .editor-tabs {
+        max-height: none;
+        overflow-y: visible;
+    }
+
+    .guided-builder .guided-stage-head {
+        font-size: .78rem;
+    }
+
+    .guided-builder .guided-task {
+        padding: 5px 6px;
+        font-size: .72rem;
+    }
+
+    .guided-builder .guided-task-status {
+        font-size: .6rem;
+    }
+
+    /* The inline preview iframe (min-height 560px, `user-dashboard.css:18`) is
+       not shown on phones (audit §16 E2); the existing header "Preview" link
+       opens `invitation.preview` in a new tab. */
+    .guided-builder .editor-preview-panel {
+        display: none;
+    }
+
+    /* Room for the bottom sheet while guided mode is active, so the field being
+       edited is never covered by the tutorial. Free mode keeps its layout. */
+    .guided-builder[data-guide-mode="guided"] .guided-builder-content {
+        padding-bottom: calc(46vh + env(safe-area-inset-bottom));
+    }
+
+    /* 320px safety: manifest-driven text wraps instead of widening the page. */
+    .guided-builder .guide-popover-title,
+    .guided-builder .guide-popover-body,
+    .guided-builder .guide-progress-ready {
+        overflow-wrap: anywhere;
+    }
+}

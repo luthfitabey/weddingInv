@@ -1,11 +1,14 @@
 <div class="editor-layout">
-    <aside class="editor-tabs" aria-label="Bagian editor">
-        <button type="button" class="active" data-editor-tab="0" aria-controls="editor-section-dynamic">
-            <span>1</span>Komponen template
-        </button>
-        <p class="small text-muted px-3">Desain versi {{ $version->version }} · field hanya berasal dari deklarasi template.</p>
-    </aside>
-    <div class="editor-form-panel">
+    {{-- Guided Builder Varian B sidebar: wraps the canonical "Komponen template" tab button. --}}
+    @include('mockup.user.partials.guided-steps', [
+        'guide' => $guide,
+        'tabIndex' => [
+            'custom-fields' => ['index' => 0, 'label' => 'Komponen template', 'section' => 'editor-section-dynamic'],
+        ],
+        'stageNote' => 'Desain versi '.$version->version.' · field hanya berasal dari deklarasi template.',
+        'showTools' => false,
+    ])
+    <div class="editor-form-panel guided-builder-content">
         <section class="editor-tab-content active" id="editor-section-dynamic" data-editor-content="0">
             <form data-editor-form data-tab="custom-fields" data-save-url="{{ route('invitation.tab.save', [$invitation, 'custom-fields']) }}" data-upload-url="{{ route('invitation.media.upload', $invitation) }}">
                 @csrf

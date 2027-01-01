@@ -15,6 +15,7 @@ use App\Services\InvitationImageOptimizer;
 use App\Services\InvitationMediaService;
 use App\Services\InvitationRenderer;
 use App\Services\TemplateVisualConfigurationService;
+use App\Support\GuidedBuilderManifest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -135,6 +136,10 @@ class UserInvitationController extends Controller
             'musicLibrary' => $this->musicLibrary($invitation),
             'visualConfig' => $visualSchema,
             'visualValues' => $visualConfigurations->editorValues($invitation, $visualSchema),
+            // The manifest carries the server-evaluated task state (Phase 3.4);
+            // the already-resolved visual schema is passed in so the evaluator
+            // does not recompute it.
+            'guide' => GuidedBuilderManifest::for($invitation, $visualSchema),
         ]);
     }
 

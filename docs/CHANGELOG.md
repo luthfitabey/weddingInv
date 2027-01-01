@@ -238,3 +238,345 @@ tidak diubah.**
 - Selesaikan syarat §23 (keputusan produk, persetujuan definisi/rumus, baseline PHPUnit, penundaan gap P12) sebelum Phase 3.2
 - Phase 3.3–3.5 tetap memerlukan review spesifikasi dan acceptance criteria masing-masing sebelum implementasi
 - Rekomendasi backend (B1–B6) tetap terpisah dan butuh persetujuan
+
+### [2026-12-31] — Phase 3.2: Guided Invitation Builder Layout Foundation
+
+#### Tujuan
+Menerapkan **fondasi layout** Guided Invitation Builder sebagai lapisan aditif di atas editor
+undangan yang sudah ada: root `#guidedBuilder`, sidebar tahap/tugas yang **membungkus** tombol tab
+kanonis, area konten, kerangka manifest PHP, dan CSS ter-scope. **Tidak ada** tutorial engine,
+**tidak ada** evaluator progress, **tidak ada** perubahan backend/payload/route/aturan publikasi.
+
+#### File Baru
+- `app/Support/GuidedBuilderManifest.php` — manifest PHP (kerangka): varian `static`/`dynamic`,
+  urutan tahap (6 statis / 3 dinamis), metadata tugas (`id`, `step`, `tab`, `label`, `status`),
+  peta kanonis 18 tab lama → tahap
+- `resources/views/mockup/user/partials/guided-steps.blade.php` — partial sidebar tahap/tugas yang
+  membungkus 16 tombol tab kanonis (tanpa menduplikasi tombol)
+- `public/css/invitation-guide.css` — fondasi layout desktop; seluruh selector berada di bawah
+  `.guided-builder`
+- `tests/Feature/GuidedBuilderTest.php` — 10 test Phase 3.2 (manifest, struktur, render statis &
+  dinamis, kontrak tab/save/upload)
+
+#### File Diubah
+- `resources/views/mockup/user/editor.blade.php` — root `#guidedBuilder` + atribut
+  `data-guide-manifest`, include partial sidebar, class tambahan `guided-builder-content` pada
+  `.editor-form-panel`, `@push('styles')`, peta 16 tab kanonis di preamble `@php`.
+  16 `<form>`/`<section>` beserta seluruh `name`/`id`/`data-*` tidak diubah
+- `resources/views/mockup/user/dynamic-editor-fields.blade.php` — sidebar 1 tombol
+  `Komponen template` kini dirender partial yang sama (Varian B)
+- `app/Http/Controllers/UserInvitationController.php` — `editor()` menambah **satu** kunci view
+  `'guide' => GuidedBuilderManifest::for($invitation)` plus satu `use`; logika lain tidak disentuh
+- `docs/CHANGELOG.md`, `docs/DEVELOPMENT_PROGRESS.md`, `docs/RELEASE_AUDIT.md` — entri Phase 3.2
+- `public/css/user-dashboard.css`, `resources/js/*`, `routes/*`, `database/*`, `.env`,
+  `composer.json`, `package.json` — **tidak diubah**
+
+#### Dampak Database / Migration / Konfigurasi
+- **Tidak ada.** Tidak ada migration, kolom, tabel, model, seeder, config, atau dependency baru.
+  Manifest dibangun dari atribut `template_version_id` yang sudah dimuat sehingga tidak menambah
+  query.
+
+#### Dokumentasi yang Diperbarui
+- `docs/CHANGELOG.md` — entri ini
+- `docs/DEVELOPMENT_PROGRESS.md` — bagian Batch 07 (Phase 3.2)
+- `docs/RELEASE_AUDIT.md` — catatan status editor undangan untuk Guided Builder 3.2
+
+#### Arsitektur Manifest dan Alur Data
+- `GuidedBuilderManifest::for(Invitation $invitation)` memilih varian dari `template_version_id`
+  (sumber yang sama dengan cabang Blade editor), bukan dari `template.source_type` (risiko R12).
+- Bentuk manifest: `variant`, `steps[{id,title,hint?,tasks[]}]`, `tasks[{id,step,tab,label,status}]`,
+  `tabs{tabId=>stepId}` (18 id: 16 tab statis + `custom-fields` + alias backend `daftar-rekening`),
+  `backendOnlyTabs`.
+- **Belum ada** `rule`, `progress`, `completed`, `percent`, `message`, atau `6.3`; semuanya tetap
+  milik Phase 3.3/3.4. Manifest hanya memuat label generik — tidak ada data tamu, slug, judul,
+  token, atau kredensial undangan.
+- Alur data tidak berubah: render halaman → `editor()` → `guide` → `data-guide-manifest` (JSON
+  di-escape `JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT` lalu di-escape Blade) dan
+  dirender server-side oleh partial. Tidak ada request baru, tidak ada cache publik, tidak ada
+  penulisan DB/`localStorage`.
+
+#### Integrasi Layout Blade
+- Root aditif `<div class="guided-builder" id="guidedBuilder">` membungkus kedua varian editor.
+- Sidebar tahap/tugas (`partials/guided-steps.blade.php`) dirender di dalam `<aside class="editor-tabs">`
+  dan **membungkus** tombol tab kanonis: setiap `<button>` mempertahankan `data-editor-tab`,
+  `aria-controls`, teks label, dan urutannya. Tidak ada tombol/handler kedua.
+- Area konten: `.editor-form-panel` diberi class tambahan `guided-builder-content`.
+  `.editor-preview-panel`, iframe `#livePreview`, tombol simpan/preview/publikasi tidak berubah.
+- Tahap memakai `<details open>` native → dapat dilipat tanpa JavaScript; seluruh 16 tab tetap
+  terlihat dan dapat diklik (Mode Bebas = perilaku editor yang sudah ada, tanpa gating).
+
+#### Tanggung Jawab CSS dan JavaScript
+- `public/css/invitation-guide.css`: hanya layout desktop + keamanan wrap label tugas
+  (`overflow-wrap:anywhere`), memakai token `user-dashboard.css`. Tidak ada `overflow-x:hidden`,
+  tidak ada animasi, tidak ada selector global, tidak ada penulisan ulang dimensi grid editor.
+  Penanda tahap aktif memakai `:has()` sebagai progressive enhancement.
+- **Tidak ada file JavaScript baru.** `public/js/invitation-guide.js` tetap milik Phase 3.3
+  (sesuai §22 dokumen audit). Tidak ada MutationObserver, tidak ada `localStorage`, tidak ada
+  mekanisme navigasi kedua, `saveForm()` dan `markDirty()` tidak disentuh.
+
+#### Perintah Menjalankan
+- Tidak ada (tidak ada perubahan runtime; aset CSS statis baru dimuat lewat `@push('styles')`)
+
+#### Perintah Pengujian
+- `php -l app/Support/GuidedBuilderManifest.php` → No syntax errors detected
+- `php -l app/Http/Controllers/UserInvitationController.php` → No syntax errors detected
+- `php -l tests/Feature/GuidedBuilderTest.php` → No syntax errors detected
+- `php artisan test --filter=InvitationEditorTest` (baseline sebelum implementasi) →
+  15 test lulus, 170 assertion
+- `php artisan test --filter=GuidedBuilderTest` → 10 test lulus, 304 assertion
+- `php artisan test` (seluruh suite) → lihat bagian Hasil Aktual
+
+#### Hasil Aktual
+- Baseline `InvitationEditorTest`: **15 test lulus, 170 assertion**.
+- `GuidedBuilderTest`: **10 test lulus, 304 assertion** (percobaan pertama 9/10 karena fixture
+  komponen dinamis pada test baru belum memuat `max_length`; fixture diperbaiki, bukan kode view).
+- Seluruh suite: **147 test lulus, 1.432 assertion**, 1 risky test existing
+  (`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`).
+- `php artisan view:cache` → Blade templates cached successfully.
+- `php vendor\bin\pint --test` pada dua file PHP baru → dua file diformat otomatis lalu lulus.
+  `php vendor\bin\pint --test app/Http/Controllers/UserInvitationController.php` masih melaporkan
+  `unary_operator_spaces`, `braces_position`, `not_operator_with_successor_space`,
+  `single_line_empty_body` pada konstruksi yang **sudah ada sebelum batch ini** (konstruktor
+  `__construct(...) {}`). File tersebut **tidak** diformat ulang agar tidak mengubah kode yang
+  tidak terkait; dua baris yang ditambahkan batch ini (`use` dan satu entri array view) tidak
+  memicu fixer tersebut. Dua file tak terkait (`PublicInvitationController`, `AccessService`)
+  lulus Pint, sehingga repo belum sepenuhnya Pint-clean.
+
+#### Status
+- COMPLETE — Phase 3.2 saja. Phase 3.3–3.6 tidak dimulai.
+
+#### Keterbatasan dan Risiko
+- Tidak ada penanda selesai/belum per tugas dan tidak ada persentase progress (memang di luar
+  ruang lingkup 3.2).
+- Sidebar menjadi lebih panjang (6 tahap + 23 tugas + 16 tombol); pada `max-width:575px`
+  `.editor-tabs` tetap dibatasi `max-height:230px` oleh CSS lama sehingga perlu scroll internal.
+  Perbaikan mobile tetap Phase 3.5.
+- Penanda tahap aktif memakai `:has()`; browser lama hanya kehilangan highlight (tanpa error).
+- Task `3.2` (Google Maps) dipetakan ke tab utama `susunan-acara`; §12 juga menyebut `lokasi`
+  sebagai tab terkait — manifest memakai satu tab tujuan sesuai §14.2 (sumber kebenaran pertama
+  `invitation_events`).
+- Task `B.3` pada Varian B tidak punya tab tujuan (`tab = null`) karena editor dinamis tidak
+  merender UI slug.
+- Baseline audit (147 method test) tidak diverifikasi ulang; angka aktual diambil dari eksekusi.
+
+#### Langkah Lanjutan
+- Phase 3.3: tutorial engine (`public/js/invitation-guide.js`), launcher/popover/spotlight, hook
+  `editor:saved`, state `localStorage` yang tervalidasi.
+- Phase 3.4: evaluator progress (rule per tugas §14.2), checklist, `contentReady`, `progress` di
+  manifest.
+- Phase 3.5: refinement mobile (chip tahap, accordion, bottom sheet).
+- Phase 3.6: regression + browser QA, perluasan `tests/Feature/GuidedBuilderTest.php`.
+
+### [2026-12-31] — Phase 3.3: Guided Builder Tutorial Engine & State Machine
+
+#### Tujuan
+Menambahkan lapisan tutorial interaktif (state machine + popover + spotlight) di atas fondasi layout
+Phase 3.2, tanpa menyentuh save path, navigasi tab kanonis, atau aturan publish.
+
+#### File Baru
+- `public/js/invitation-guide.js` — IIFE `GuidedBuilder` (state machine, validasi manifest/localStorage,
+  popover, spotlight, mode guided/free). Tidak ada bundler; dimuat sebagai file statis.
+- *(tidak ada file baru lain; test ditambahkan ke file test Phase 3.2)*
+
+#### File Diubah
+- `app/Support/GuidedBuilderManifest.php` — setiap record tugas mendapat field `message` (teks instruksi
+  statis §17.3). Tidak ada `rule`, `progress`, `completed`, `percent`.
+- `resources/views/mockup/user/editor.blade.php` — root `#guidedBuilder` mendapat
+  `data-guide-invitation-id`, blok kontrol `[data-guide-controls]` (launcher + tombol Mode Bebas), satu
+  `document.dispatchEvent(new CustomEvent('editor:saved', …))` di dalam `saveForm()`, dan
+  `@push('scripts')` yang memuat `js/invitation-guide.js` dengan `defer`.
+- `public/css/invitation-guide.css` — style launcher/mode/popover/spotlight/active task/focus-visible,
+  seluruhnya `< .guided-builder`.
+- `tests/Feature/GuidedBuilderTest.php` — 7 test Phase 3.3 + penyesuaian satu assertion kunci record
+  tugas (kini enam kunci termasuk `message`).
+- `docs/CHANGELOG.md`, `docs/DEVELOPMENT_PROGRESS.md`, `docs/RELEASE_AUDIT.md`.
+
+#### Kontrak event `editor:saved`
+- Dilempar satu kali per save sukses, **setelah** `if (!response.ok) throw` dan setelah
+  `reloadPreview()`, sebelum `return true`; save gagal tidak melempar.
+- Payload: `detail: { tab: form.dataset.tab, revision: savedRevision, saved: true }` — hanya metadata
+  routing. Tidak ada nilai form, nama tamu, judul, slug, atau token.
+- Respons JSON server tidak berubah (`{"saved":true,"status":"Tersimpan"}`), request payload tidak
+  berubah, validasi dan debounce tidak berubah.
+
+#### Schemas localStorage
+- Key: `elea.guide.{invitationId}` (persis). Nilai:
+  `{ version: 1, mode: "guided"|"free", activeTaskId: string|null, skipped: string[], seen: boolean }`.
+- Validasi: JSON harus object; `version` harus `1`; `mode` hanya `guided`/`free`; `activeTaskId` harus
+  id tugas yang ada di manifest; `skipped` hanya array id tugas yang dikenal (duplikat dibuang);
+  `seen` harus boolean; properti tak dikenal dibuang. Nilai tidak valid → fallback aman.
+- Tidak pernah disimpan: konten undangan, data tamu, status selesai, persentase, kesiapan publish.
+- localStorage tidak tersedia/terblokir → mesin berjalan di memori dan **fallback ke mode free**.
+
+#### Dampak Database / Migration / Konfigurasi
+- Tidak ada migration, kolom, model, seeder, config, dependency, atau perubahan `.env`.
+
+#### Dokumentasi yang Diperbarui
+- `docs/CHANGELOG.md` — entri ini.
+- `docs/DEVELOPMENT_PROGRESS.md` — Batch 08 (arsitektur state machine, transisi, validasi storage,
+  spotlight/popover, integrasi tab kanonis, kontrak event, batasan).
+- `docs/RELEASE_AUDIT.md` — ringkasan batch 08 + pembaruan baris matriks `Invitation editor`.
+
+#### Test
+- Perintah: `php artisan test --filter=GuidedBuilderTest` → **17 test lulus, 380 assertion**.
+- Perintah: `php artisan test` → **154 test lulus, 1.508 assertion**, 1 risky test existing
+  (`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`).
+- `node --check public/js/invitation-guide.js` → tidak ada error sintaks.
+- `node` harness (di `%TEMP%`, bukan bagian repo) → 26 pemeriksaan helper validasi lulus.
+- `php -l` pada `GuidedBuilderManifest.php` dan `GuidedBuilderTest.php` → bersih.
+- `php artisan view:cache` → Blade templates cached successfully.
+- `php vendor\bin\pint --test app\Support\GuidedBuilderManifest.php tests\Feature\GuidedBuilderTest.php` → lulus.
+- QA browser interaktif (klik launcher, popover, spotlight, Escape, persistensi reload) **belum**
+  dijalankan: repo tidak memiliki Dusk/Pest/Playwright/jsdom.
+
+#### Status
+- COMPLETE — Phase 3.3 saja. Evaluator progress (3.4), refinement mobile (3.5), dan QA browser (3.6)
+  tidak dimulai.
+
+#### Risiko dan Keterbatasan
+- Tidak ada evaluasi penyelesaian tugas: tombol "Lanjut" murni navigasi, "Lewati" hanya penanda UI, dan
+  "Akhiri Tutorial" bukan "selesai" (§13.5 ditangani 3.4).
+- Karena itu tidak ada gating wajib; 16 tab tetap bebas diklik.
+- Daftar `skipped` belum ditampilkan/di-clear di UI (di luar ruang lingkup 3.3).
+- Kunci `tabs` (peta tab → tahap) diekspor manifest tetapi belum dipakai engine.
+- Mode tidak menulis ulang state tab: jika pengguna berpindah tab manual, popover tetap pada tugas aktif.
+- Tidak ada injeksi ulang style ke elemen target (hanya class `guide-target`), namun bila target adalah
+  elemen yang posisinya fixed, `scrollIntoView` bisa menggeser scroll.
+
+#### Langkah Lanjutan
+- Phase 3.4: evaluator rule per tugas (§14.2), `progress`/`contentReady` di manifest, gating "Lanjut"
+  hanya untuk tugas wajib, checklist status W/R/O di sidebar dan popover.
+- Phase 3.5: refinement mobile (chip tahap, accordion, bottom sheet).
+- Phase 3.6: regression + QA browser.
+
+### [2026-12-31] — Phase 3.4: Guided Builder Progress Evaluator & Completion System
+
+#### Tujuan
+Menambahkan evaluator progres yang otoritatif di server (task selesai/belum, `progress`, `contentReady`),
+gating tombol "Lanjut" untuk tugas wajib, dan visualisasi progres yang aksesibel — tanpa mengubah
+save/publish/validasi dan tanpa menyimpan status penyelesaian.
+
+#### File Baru
+- `app/Support/GuidedBuilderProgress.php` — evaluator PHP (matriks rule §14.2, rumus §14.3, `contentReady`).
+- `tests/Feature/GuidedBuilderProgressTest.php` — 32 test (evaluator, kontrak manifest, kontrak JS statis).
+
+#### File Diubah
+- `app/Support/GuidedBuilderManifest.php` — `for($invitation, ?array $visualConfiguration)` memanggil
+  evaluator; manifest mendapat `completed` per tugas, `progress`, dan `contentReady` (aditif).
+- `app/Services/AccessService.php` — `activeGalleryQuota()` (sumber kuota galeri yang sama dengan
+  `assertGalleryQuota()`; `null` = tanpa langganan aktif / tanpa batas).
+- `resources/views/mockup/user/editor.blade.php` — blok progres `[data-guide-progress]` (persen, bar
+  `role="progressbar"`, hitungan, status kesiapan) dirender dari manifest.
+- `resources/views/mockup/user/partials/guided-steps.blade.php` — penanda selesai/belum per tugas
+  (`is-done`, `data-guide-done`, glif ✓/○ + teks `visually-hidden`).
+- `public/css/invitation-guide.css` — style progres, penanda tugas, catatan gating, tombol nonaktif.
+- `public/js/invitation-guide.js` — membaca `completed`/`progress`/`contentReady` dari manifest,
+  merender status & progres, gating `next()`, pesan status setelah `editor:saved`.
+- `docs/CHANGELOG.md`, `docs/DEVELOPMENT_PROGRESS.md`, `docs/RELEASE_AUDIT.md`.
+
+#### Kontrak manifest (aditif)
+- Tugas: `{id, step, tab, label, status, message, completed}`.
+- Top-level: `progress: {required, requiredCompleted, recommended, recommendedCompleted, completed, total, percent}` dan `contentReady: bool`.
+- Tidak ada data tamu, token, atau nilai konten undangan di manifest.
+
+#### Evaluator — sumber data
+`invitation_contents` (per tab), `invitation_events`, `invitation_stories`, `invitation_galleries`,
+`invitation_musics`, `gift_accounts`, kolom `invitations` (title/event_type/guest_name/slug),
+`template_versions.components`, konfigurasi visual (snapshot `visual_schema`), keberadaan file nyata di
+disk `public`, dan kuota galeri dari langganan aktif.
+
+#### Dampak Database / Migration / Konfigurasi
+- Tidak ada migration, kolom, model, seeder, config baru, dependency, atau perubahan `.env`.
+
+#### Test
+- `php artisan test --filter=GuidedBuilderProgressTest` → **32 test lulus, 152 assertion**.
+- `php artisan test --filter=GuidedBuilder` → **49 test lulus, 558 assertion**.
+- `php artisan test` → **186 test lulus, 1.686 assertion**, 1 risky test existing
+  (`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`).
+- `php artisan view:cache` → Blade templates cached successfully.
+- `php vendor\bin\pint --test` diperbaiki lalu lulus untuk dua file baru.
+- QA browser interaktif belum dijalankan (tidak ada Dusk/Pest/Playwright di repo).
+
+#### Status
+- COMPLETE — Phase 3.4 saja. Tidak ada perubahan mobile (3.5) atau QA browser (3.6).
+
+#### Risiko dan Keterbatasan
+- Progres tidak dihitung ulang setelah autosave tanpa reload (perubahan backend B1 `progress` di respons
+  JSON butuh persetujuan terpisah); UI menyatakan hal ini secara jujur.
+- Evaluator memakai 1 query tambahan (kuota galeri) hanya untuk varian statis; relasi lain memakai data
+  yang sudah di-eager-load editor.
+- `contentReady` bukan jaminan publikasi: otorisasi, entitlement, dan `validatePublishContent()` tetap
+  otoritatif.
+- Uniqueness slug tidak diperiksa ulang di evaluator (indeks unik DB + validasi save adalah sumbernya).
+
+#### Langkah Lanjutan
+- Phase 3.5: refinement mobile (chip tahap, accordion, bottom sheet, batas tinggi sidebar).
+- Phase 3.6: regression + QA browser.
+- Opsional (butuh persetujuan): B1 — sertakan `progress` di respons `saveTab`.
+
+### [2026-12-31] — Phase 3.5: Guided Builder Mobile Responsive Refinement
+
+#### Tujuan
+Menyesuaikan Guided Invitation Builder untuk layar ponsel/tablet tanpa mengubah logika bisnis, evaluator
+progres, kontrak simpan, atau aturan publikasi. Desktop (≥768px) tidak didefinisikan ulang.
+
+#### File Diubah
+- `public/css/invitation-guide.css` — blok responsif baru: `@media (max-width: 767px)`,
+  `@media (min-width: 576px) and (max-width: 767px)`, `@media (max-width: 575px)`; seluruh selector tetap
+  di bawah `.guided-builder`, tanpa `!important`, tanpa pengaturan grid desktop.
+- `public/js/invitation-guide.js` — `SHEET_MAX_WIDTH = 767`, `prefersSheet()`, `findStage(stepId)`,
+  `positionPopover()` melepas koordinat inline pada mode bottom sheet, stage pemilik tugas aktif dibuka
+  otomatis di `goTo()`, `syncOpenAccordions(event)` menutup stage lain pada lebar sempit.
+- `resources/views/mockup/user/editor.blade.php` — `rel="noopener noreferrer"` pada tautan Preview dan
+  Buka publik (audit §16 E2).
+- `tests/Feature/GuidedBuilderResponsiveTest.php` (baru) — 11 test kontrak CSS/JS/markup statis.
+- `docs/CHANGELOG.md`, `docs/DEVELOPMENT_PROGRESS.md`, `docs/RELEASE_AUDIT.md`.
+
+#### Layout responsif
+- **≤767px**: sidebar tinggi menjadi rel chip tahap (`flex-direction: row; flex-wrap: wrap`); stage yang
+  terbuka `order: 1; flex: 1 0 100%` sehingga tampil penuh di bawah chip; pada 576–767px editor
+  di-stack (`display: block`) agar kolom sidebar 170px tidak menghimpit rail.
+- **≤575px**: `.guided-builder .editor-tabs { max-height: none; overflow-y: visible }` (meng-override
+  `user-dashboard.css:18` secara lokal), teks chip/tugas diperbesar, dan `.editor-preview-panel`
+  disembunyikan — preview dibuka lewat tautan "Preview" di header.
+- Ruang untuk bottom sheet: pada ≤575px + mode guided, `.guided-builder-content` mendapat
+  `padding-bottom: calc(46vh + env(safe-area-inset-bottom))`.
+
+#### Bottom sheet
+Popover berhenti melayang dan merapat ke bawah viewport (`left/right/bottom: 0`, `max-height: 40vh`,
+`overflow-y: auto`, `border-radius: 14px 14px 0 0`, padding + `env(safe-area-inset-bottom)`).
+`positionPopover()` mengosongkan `left`/`top` inline pada lebar ≤767 sehingga CSS yang memposisikan.
+`Escape`, pengembalian fokus, gating "Lanjut", `skip()` dan `finish()` tidak berubah; tidak ada listener
+baru (resize/scroll tetap satu), tanpa polling, tanpa MutationObserver, tanpa request baru.
+
+#### Aksesibilitas & sentuhan
+Target sentuh ≥44px untuk tombol tab kanonis, tombol launcher/mode, dan tombol popover pada ≤767px;
+`focus-visible` dipertahankan; status tetap glif ✓/○ + teks (bukan warna saja); rail tahap dapat dipahami
+tanpa hover karena chip adalah `<summary>` native yang bisa dikunci keyboard.
+
+#### Dampak Database / Migration / Konfigurasi
+- Tidak ada migration, kolom, tabel, model, config, dependency, atau perubahan `.env`. Tidak ada route,
+  payload, validasi, otorisasi, aturan publish, atau kapasitas upload yang berubah.
+
+#### Test
+- `php artisan test --filter=GuidedBuilderResponsiveTest` → **11 test lulus, 160 assertion**.
+- `php artisan test --filter=GuidedBuilder` → **60 test lulus, 718 assertion**.
+- `php artisan test` → **197 test lulus, 1.846 assertion**, 1 risky test existing
+  (`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`).
+- `node --check public/js/invitation-guide.js` → bersih; `php artisan view:cache` → berhasil;
+  `php vendor\bin\pint` → lulus setelah format dua file baru.
+
+#### Status
+- COMPLETE — Phase 3.5 saja. Phase 3.6 (regression + QA browser) belum dimulai.
+
+#### Keterbatasan
+- **QA browser belum dijalankan** (tidak ada Dusk/Pest/Playwright): tidak ada overflow horizontal,
+  ukuran target sentuh, dan geometri bottom sheet hanya diverifikasi sebagai kontrak statis.
+- Kartu tahap yang tertutup adalah chip; urutan visualnya chip dulu lalu panel stage terbuka (bukan rail
+  horizontal scroll-snap) karena `overflow-x` sengaja tidak dipakai.
+- `.editor-header` berada di luar `.guided-builder`, sehingga tombol Simpan/Preview/Publikasikan tidak
+  ikut dinaikkan ke 44px pada batch ini.
+- Progres tetap tidak diperbarui tanpa reload (B1 belum disetujui).
+
+#### Langkah Lanjutan
+- Phase 3.6: regression test + QA browser pada 320/375/414/768/1280px untuk 5 template statis + dinamis.

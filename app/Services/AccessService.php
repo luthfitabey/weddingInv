@@ -402,7 +402,14 @@ class AccessService
         }
     }
 
-    public function assertGalleryQuota(Invitation $invitation, int $galleryCount): void
+    /**
+     * Gallery quota of the owner's active package subscription.
+     *
+     * `null` means "no active subscription" or "unlimited quota" — both make the
+     * gallery count unconstrained, which is the explicit semantics the Guided
+     * Builder evaluator relies on (audit §14.2, D2).
+     */
+    public function activeGalleryQuota(Invitation $invitation): ?int
     {
         $subscription = UserPackageSubscription::query()
             ->active()
@@ -410,11 +417,13 @@ class AccessService
             ->where('user_id', $invitation->user_id)
             ->latest('started_at')
             ->first();
-        if (! $subscription) {
-            return;
-        }
 
-        $galleryQuota = $subscription->quota('gallery_quota');
+        return $subscription?->quota('gallery_quota');
+    }
+
+    public function assertGalleryQuota(Invitation $invitation, int $galleryCount): void
+    {
+        $galleryQuota = $this->activeGalleryQuota($invitation);
         if ($galleryQuota !== null && $galleryCount > $galleryQuota) {
             throw ValidationException::withMessages([
                 'gallery' => 'Jumlah foto melebihi kuota galeri paket aktif Anda.',

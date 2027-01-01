@@ -33,7 +33,41 @@
     $templateVersion = $invitation->templateVersion;
     $templateComponents = $templateVersion?->components ?? [];
     $customFieldValues = $editorData['custom-fields']['custom_fields'] ?? [];
+
+    // Guided Builder tab index (Phase 3.2). Legacy tab id => sidebar button data.
+    // The order matches the 16 canonical `data-editor-tab` buttons (0..15) and their
+    // `editor-section-N` targets, so the existing editor script stays unchanged.
+    $editorTabIndex = [];
+    $tabPosition = 0;
+    foreach ([
+        'data-utama' => 'Data utama',
+        'profil-pasangan-pengundang' => 'Profil pasangan',
+        'foto-utama' => 'Foto utama',
+        'detail-acara' => 'Detail acara',
+        'lokasi' => 'Lokasi',
+        'cerita-perjalanan' => 'Kisah cinta',
+        'galeri-foto' => 'Galeri foto',
+        'musik' => 'Musik latar',
+        'susunan-acara' => 'Susunan acara',
+        'rsvp' => 'RSVP',
+        'ucapan' => 'Ucapan & doa',
+        'amplop-digital' => 'Amplop digital',
+        'pengaturan-tampilan' => 'Tampilan & tema',
+        'quote' => 'Quote',
+        'streaming' => 'Streaming',
+        'seo-url' => 'SEO & URL',
+    ] as $editorTabId => $editorTabLabel) {
+        $editorTabIndex[$editorTabId] = [
+            'index' => $tabPosition,
+            'label' => $editorTabLabel,
+            'section' => 'editor-section-'.$tabPosition,
+        ];
+        $tabPosition++;
+    }
 @endphp
+@push('styles')
+<link href="{{ asset('css/invitation-guide.css') }}" rel="stylesheet">
+@endpush
 @section('content')
 <div class="editor-header">
     <div>
@@ -43,9 +77,9 @@
     <div class="save-state" role="status" aria-live="polite"><i class="bi bi-cloud-check"></i><span id="saveState">Semua perubahan tersimpan</span></div>
     <div class="editor-actions">
         <button class="btn btn-dashboard-outline" id="saveInvitation" type="button">Simpan bagian ini</button>
-        <a class="btn btn-dashboard-outline" href="{{ route('invitation.preview', $invitation) }}" target="_blank" rel="noopener">Preview</a>
+        <a class="btn btn-dashboard-outline" href="{{ route('invitation.preview', $invitation) }}" target="_blank" rel="noopener noreferrer">Preview</a>
         @if($invitation->status->value === 'published')
-            <a class="btn btn-dashboard-outline" href="{{ route('invitation.public', $invitation->slug) }}" target="_blank" rel="noopener">Buka publik</a>
+            <a class="btn btn-dashboard-outline" href="{{ route('invitation.public', $invitation->slug) }}" target="_blank" rel="noopener noreferrer">Buka publik</a>
             <form method="POST" action="{{ route('invitation.unpublish', $invitation) }}">@csrf<button class="btn btn-dashboard-outline" type="submit">Jadikan draf</button></form>
             <div class="published-invitation-share" aria-label="Bagikan undangan">
                 <input class="form-control" type="url" value="{{ route('invitation.public', $invitation->slug) }}" aria-label="Link undangan publik" readonly>
@@ -70,6 +104,41 @@
     <a class="btn btn-dashboard-outline btn-sm" href="{{ route('invitation.wishes.index', $invitation) }}"><i class="bi bi-chat-heart"></i> Ucapan & doa</a>
     <a class="btn btn-dashboard-outline btn-sm" href="{{ route('invitation.guests.index', $invitation) }}#check-in"><i class="bi bi-qr-code-scan"></i> Check-in</a>
 </div>
+{{-- Guided Builder root (Phase 3.2). Additive wrapper only: the editor forms,
+     their ids/attributes and the existing editor script stay unchanged. --}}
+<div class="guided-builder" id="guidedBuilder" data-guide-invitation-id="{{ $invitation->id }}" data-guide-manifest="{{ json_encode($guide, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}">
+{{-- Tutorial controls (Phase 3.3). Launcher / mode switch only — every canonical tab button stays untouched. --}}
+<div class="guide-controls" data-guide-controls role="group" aria-label="Mode panduan editor">
+    <button type="button" class="btn btn-dashboard-outline" data-guide-launch aria-pressed="false"><i class="bi bi-compass" aria-hidden="true"></i><span data-guide-launch-label>Mulai Panduan</span></button>
+    <button type="button" class="btn btn-dashboard-outline" data-guide-mode aria-pressed="false" hidden>Mode Bebas</button>
+</div>
+{{-- Server-evaluated progress (Phase 3.4, audit §14.3). Markup is rendered from the authoritative manifest; the tutorial engine only refreshes these nodes from the same data. --}}
+@php
+    $guideProgress = is_array($guide['progress'] ?? null) ? $guide['progress'] : null;
+    $guideReady = (bool) ($guide['contentReady'] ?? false);
+    $guidePercent = (int) ($guideProgress['percent'] ?? 0);
+    $guideCompleted = (int) ($guideProgress['completed'] ?? 0);
+    $guideTotal = (int) ($guideProgress['total'] ?? 0);
+@endphp
+@if($guideProgress)
+<div class="guide-progress" data-guide-progress role="group" aria-label="Progres kelengkapan konten undangan">
+    <p class="guide-progress-head">
+        <span class="guide-progress-title">Progres konten</span>
+        <span class="guide-progress-percent" data-guide-progress-percent>{{ $guidePercent }}%</span>
+    </p>
+    <div class="guide-progress-track" data-guide-progress-bar role="progressbar" aria-label="Persentase kelengkapan konten" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $guidePercent }}" aria-valuetext="{{ $guideCompleted }} dari {{ $guideTotal }} tugas inti selesai">
+        <span class="guide-progress-fill" data-guide-progress-fill style="width: {{ $guidePercent }}%"></span>
+    </div>
+    <p class="guide-progress-counts" data-guide-progress-counts>{{ $guideCompleted }}/{{ $guideTotal }} tugas inti selesai</p>
+    <p class="guide-progress-ready{{ $guideReady ? ' is-ready' : '' }}" data-guide-readiness data-guide-ready="{{ $guideReady ? '1' : '0' }}">
+        @if($guideReady)
+            <span aria-hidden="true">&#10003;</span> Konten wajib sudah lengkap. Publikasi tetap diperiksa server.
+        @else
+            <span aria-hidden="true">&#9675;</span> Konten wajib belum lengkap ({{ (int) ($guideProgress['requiredCompleted'] ?? 0) }}/{{ (int) ($guideProgress['required'] ?? 0) }}).
+        @endif
+    </p>
+</div>
+@endif
 @if($templateVersion)
     @include('mockup.user.dynamic-editor-fields', [
         'components' => $templateComponents,
@@ -78,23 +147,12 @@
     ])
 @else
 <div class="editor-layout">
-    <aside class="editor-tabs" aria-label="Bagian editor">
-        @foreach([
-            'Data utama', 'Profil pasangan', 'Foto utama', 'Detail acara', 'Lokasi',
-            'Kisah cinta', 'Galeri foto', 'Musik latar', 'Susunan acara', 'RSVP',
-            'Ucapan & doa', 'Amplop digital', 'Tampilan & tema', 'Quote', 'Streaming', 'SEO & URL',
-        ] as $index => $tab)
-            <button type="button" class="{{ $index === 0 ? 'active' : '' }}" data-editor-tab="{{ $index }}" aria-controls="editor-section-{{ $index }}">
-                <span>{{ $index + 1 }}</span>{{ $tab }}
-            </button>
-        @endforeach
-        <div class="editor-tools-links">
-            <a href="{{ route('invitation.guests.index', $invitation) }}">Kelola tamu <i class="bi bi-arrow-up-right"></i></a>
-            <a href="{{ route('invitation.rsvps.index', $invitation) }}">Rekap RSVP <i class="bi bi-arrow-up-right"></i></a>
-            <a href="{{ route('invitation.wishes.index', $invitation) }}">Moderasi ucapan <i class="bi bi-arrow-up-right"></i></a>
-        </div>
-    </aside>
-    <div class="editor-form-panel">
+    {{-- Stage/task sidebar: wraps the 16 canonical tab buttons (same data-editor-tab / aria-controls). --}}
+    @include('mockup.user.partials.guided-steps', [
+        'guide' => $guide,
+        'tabIndex' => $editorTabIndex,
+    ])
+    <div class="editor-form-panel guided-builder-content">
         <section class="editor-tab-content active" id="editor-section-0" data-editor-content="0">
             <form data-editor-form data-tab="data-utama" data-save-url="{{ route('invitation.tab.save', [$invitation, 'data-utama']) }}" data-upload-url="{{ route('invitation.media.upload', $invitation) }}">
                 @csrf
@@ -440,6 +498,7 @@
     </aside>
 </div>
 @endif
+</div>
 @push('scripts')
 <script>
 (() => {
@@ -823,6 +882,11 @@
                 const title = form.querySelector('[name="title"]');
                 if (title) document.querySelector('.editor-header h1').textContent = title.value;
                 reloadPreview();
+                // Guided Builder hook (Phase 3.3): one additive event, emitted only after the
+                // save response has been accepted. Metadata only — no form values, no guest data.
+                document.dispatchEvent(new CustomEvent('editor:saved', {
+                    detail: { tab: form.dataset.tab, revision: savedRevision, saved: true },
+                }));
                 return true;
             } catch (error) {
                 state.error = error instanceof Error ? error.message : 'Perubahan gagal disimpan.';
@@ -904,5 +968,9 @@
     });
 })();
 </script>
+@endpush
+@push('scripts')
+{{-- Guided Builder tutorial engine (Phase 3.3): static file, no bundler, runs after the editor script. --}}
+<script src="{{ asset('js/invitation-guide.js') }}" defer></script>
 @endpush
 @endsection

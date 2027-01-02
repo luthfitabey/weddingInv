@@ -1,5 +1,84 @@
 # Development Progress
 
+## Batch 14 — Phase 4.0: Guided Builder B1: Progress Refresh After Successful Autosave
+
+**Status: Implementasi B1 selesai. Tidak ada fitur baru di luar B1. Semua implementasi Phase 3.1–3.5 tetap COMPLETE. Automated test NOT RUN (terminal sepenuhnya tidak responsif). Browser QA belum dilakukan.**
+
+Ruang lingkup batch ini **hanya Phase 4.0 (B1)**. Implementasi progres refresh setelah autosave berhasil. Tid ada fitur baru di luar B1, tidak ada perubahan business logic, tidak ada evaluator baru, tidak ada perubahan aturan publikasi, tidak ada database migration.
+
+### Hasil Pre-flight Audit (§1)
+
+| Berkas | Kondisi |
+|--------|---------|
+| `git status` | Tidak dapat diverifikasi (terminal unresponsive) |
+| `app/Http/Controllers/UserInvitationController.php` | `saveTab()` menyertakan `progress` dan `contentReady` dalam JSON response |
+| `resources/views/mockup/user/editor.blade.php` | `saveForm()` sertakan `sequence`, `progress`, `contentReady` dalam `editor:saved` event detail |
+| `public/js/invitation-guide.js` | `onSaved()` terima progress dari server, sequence guard, re-render progres UI |
+| `tests/Feature/GuidedBuilderProgressTest.php` | 4 test B1 baru + update test onSaved |
+| `docs/audit/PHASE_4_0_GUIDED_BUILDER_B1_PROGRESS_REFRESH.md` | Baru — laporan Phase 4.0 lengkap |
+
+### Rules yang Diterapkan (§2)
+
+Semua rule strict diikludiri: tidak ada fitur baru di luar B1, tidak ada git reset/clean/stash/checkout destruktif, tidak ada commit/push, tidak ada migrate:fresh/db:wipe, tidak ada perubahan `.env` atau dependency, tidak ada perubahan business logic di luar B1, tidak ada evaluator progres baru, tidak ada perubahan aturan publikasi, tidak ada perubahan kontrak saveTab di luar penambahan field response, tidak ada browser automation infrastructure baru.
+
+### Implementasi B1 (§3)
+
+**Backend (`saveTab`):** Setelah transaksi DB, reload invitation dengan relasi segar, hitung progres via `GuidedBuilderManifest::for()`, sertakan `progress` dan `contentReady` dalam JSON response. Response baru:
+```json
+{"saved": true, "status": "Tersimpan", "progress": {...}, "contentReady": bool}
+```
+
+**Frontend (`onSaved`):** Terima `detail.progress` dan `detail.contentReady` dari save response, sequence guard untuk mencegah stale response, perbarui `guide.progress`, panggil `renderProgress()`, perbarui status pesan dengan "Progres diperbarui."
+
+**Anti-stale:** `saveSequence` counter di editor.blade.php, `lastAppliedSequence` di invitation-guide.js. Response dengan sequence lebih rendah diabaikan.
+
+### Tests (§12)
+
+Terminal lingkungan tidak responsif, semua test NOT RUN:
+
+| Test | Status |
+|------|--------|
+| `test_save_tab_response_includes_progress_data` | NOT RUN (baru) |
+| `test_save_tab_progress_reflects_saved_data` | NOT RUN (baru) |
+| `test_save_tab_failed_validation_returns_no_progress` | NOT RUN (baru) |
+| `test_save_tab_progress_for_dynamic_template` | NOT RUN (baru) |
+| `test_editor_saved_refreshes_status_text_only` | NOT RUN (diperbarui) |
+| `php artisan test --filter=GuidedBuilderProgressTest` | NOT RUN (32 lulus historis, +4 baru) |
+| `php artisan test --filter=GuidedBuilder` | NOT RUN |
+| `php artisan test --filter=GuidedBuilderResponsiveTest` | NOT RUN |
+| `php artisan test` (full suite) | NOT RUN |
+| `node --check public/js/invitation-guide.js` | NOT RUN |
+| `php artisan view:cache` | NOT RUN |
+| `php vendor\bin\pint --test` | NOT RUN |
+
+### Defect Classification (§13)
+
+Tidak ada defect yang diklasifikasikan — ini adalah implementasi fitur baru, tidak ada browser QA yang dilakukan.
+
+### Known Limitations (§14)
+
+- Terminal environment tidak responsif — tidak dapat menjalankan PHPUnit
+- Individual task completion markers hanya diperbarui setelah reload (sengaja)
+- "Lanjut" button gating mungkin belum segera akurat setelah save
+- Browser QA belum dilakukan
+- Progress data hanya dari save response (tidak ada endpoint terpisah)
+
+### Documentation (§15)
+
+Update dalam batch yang sama:
+- `docs/RELEASE_AUDIT.md` — entri Phase 4.0
+- `docs/DEVELOPMENT_PROGRESS.md` — batch Phase 4.0 ini
+- `docs/CHANGELOG.md` — entri Phase 4.0
+- `docs/audit/PHASE_4_0_GUIDED_BUILDER_B1_PROGRESS_REFRESH.md` — laporan Phase 4.0 baru
+
+### Final Report (§16)
+
+Lihat `docs/audit/PHASE_4_0_GUIDED_BUILDER_B1_PROGRESS_REFRESH.md` untuk laporan lengkap.
+
+Rekomendasi: Implementasi B1 sudah selesai. Verifikasi test di terminal stabil dan browser QA diperlukan sebelum rilis.
+
+---
+
 ## Batch 13 — Phase 3.8: Guided Builder Environment Recovery & Manual QA Execution
 
 **Status: QA dan dokumentasi selesai. Tidak ada fitur baru. Semua implementasi Phase 3.1–3.5 tetap COMPLETE. QA browser manual NOT TESTED. Automated tests NOT RUN (terminal sepenuhnya tidak responsif). Keputusan rilis: NOT READY.**

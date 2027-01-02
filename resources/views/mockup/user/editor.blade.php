@@ -512,6 +512,7 @@
     const formStates = new WeakMap();
     let activeSaveCount = 0;
     let publishing = false;
+    let saveSequence = 0;
 
     function stateFor(form) {
         if (!formStates.has(form)) formStates.set(form, { revision: 0, saving: false, timer: null, error: null, pendingSave: null });
@@ -863,6 +864,7 @@
         if (state.saving) return state.pendingSave;
 
         const savedRevision = state.revision;
+        const mySequence = ++saveSequence;
         state.saving = true;
         activeSaveCount += 1;
         saveButton.disabled = true;
@@ -882,10 +884,18 @@
                 const title = form.querySelector('[name="title"]');
                 if (title) document.querySelector('.editor-header h1').textContent = title.value;
                 reloadPreview();
-                // Guided Builder hook (Phase 3.3): one additive event, emitted only after the
-                // save response has been accepted. Metadata only — no form values, no guest data.
+                // Guided Builder hook (Phase 3.3 + B1): one additive event, emitted only after the
+                // save response has been accepted. Carries save metadata plus server-evaluated
+                // progress so the tutorial engine can refresh the checklist without a reload.
                 document.dispatchEvent(new CustomEvent('editor:saved', {
-                    detail: { tab: form.dataset.tab, revision: savedRevision, saved: true },
+                    detail: {
+                        tab: form.dataset.tab,
+                        revision: savedRevision,
+                        saved: true,
+                        sequence: mySequence,
+                        progress: result.progress ?? null,
+                        contentReady: result.contentReady ?? null,
+                    },
                 }));
                 return true;
             } catch (error) {

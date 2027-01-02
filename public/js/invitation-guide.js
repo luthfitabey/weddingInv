@@ -254,6 +254,8 @@
     var popover = null;
     var popoverStatus = '';
     var lastFocused = null;
+    var saveSequence = 0;
+    var lastAppliedSequence = 0;
 
     var launchButton = root.querySelector('[data-guide-launch]');
     var launchLabel = root.querySelector('[data-guide-launch-label]');
@@ -740,23 +742,52 @@
     }
 
     /**
-     * onSaved: react to a confirmed save with UI feedback only.
+     * onSaved: react to a confirmed save with UI feedback and progress refresh (B1).
      *
-     * The save response does not carry re-evaluated progress (backend change B1
-     * needs separate approval), so this never claims a new completion state: it
-     * reports the save and tells the user the checklist refreshes on reload.
+     * The save response carries server-evaluated `progress` and `contentReady`.
+     * Only apply when the response is current (sequence guard) and the save
+     * succeeded. Never fabricate completion state locally.
      */
     function onSaved(detail) {
         if (state.mode !== MODE_GUIDED || !state.activeTaskId) return;
         if (!detail || detail.saved !== true) return;
 
+        // Prevent stale or out-of-order autosave responses from overwriting newer progress.
+        var sequence = typeof detail.sequence === 'number' ? detail.sequence : 0;
+        if (sequence < lastAppliedSequence) return;
+        if (sequence > 0) lastAppliedSequence = sequence;
+
         var task = taskById(state.activeTaskId);
         if (!task) return;
 
         var tab = typeof detail.tab === 'string' ? detail.tab : '';
+
+        // Apply server-evaluated progress from the save response (B1).
+        if (detail.progress && isPlainObject(detail.progress)) {
+            guide.progress = {
+                required: isCount(detail.progress.required) ? detail.progress.required : 0,
+                requiredCompleted: isCount(detail.progress.requiredCompleted)
+                    ? detail.progress.requiredCompleted
+                    : 0,
+                recommended: isCount(detail.progress.recommended) ? detail.progress.recommended : 0,
+                recommendedCompleted: isCount(detail.progress.recommendedCompleted)
+                    ? detail.progress.recommendedCompleted
+                    : 0,
+                completed: isCount(detail.progress.completed) ? detail.progress.completed : 0,
+                total: isCount(detail.progress.total) ? detail.progress.total : 0,
+                percent: isCount(detail.progress.percent)
+                    ? Math.max(0, Math.min(100, detail.progress.percent))
+                    : 0,
+            };
+            if (typeof detail.contentReady === 'boolean') {
+                guide.contentReady = detail.contentReady;
+            }
+            renderProgress();
+        }
+
         popoverStatus = task.tab && tab === task.tab
-            ? 'Perubahan pada bagian ini tersimpan. Status tugas diperbarui saat halaman dimuat ulang.'
-            : 'Perubahan tersimpan. Status tugas diperbarui saat halaman dimuat ulang.';
+            ? 'Perubahan pada bagian ini tersimpan. Progres diperbarui.'
+            : 'Perubahan tersimpan. Progres diperbarui.';
 
         if (popover && !popover.hidden) {
             setText(popover.querySelector('[data-guide-popover-status]'), popoverStatus);

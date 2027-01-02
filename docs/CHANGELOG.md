@@ -41,6 +41,51 @@ Ringkasan tujuan batch ini.
 
 ## Entri Terbaru
 
+### [2027-01-02] — Phase 4.0: Guided Builder B1: Progress Refresh After Successful Autosave
+
+#### Tujuan
+Menerapkan fitur B1: refresh progres Guided Invitation Builder setelah autosave berhasil, sehingga progres terlihat aktual tanpa perlu reload halaman. Tidak ada fitur baru di luar B1, tidak ada perubahan business logic, tidak ada evaluator baru, tidak ada perubahan aturan publikasi.
+
+#### File Baru
+- `docs/audit/PHASE_4_0_GUIDED_BUILDER_B1_PROGRESS_REFRESH.md` — laporan Phase 4.0 lengkap
+
+#### File Diubah
+- `docs/CHANGELOG.md` — entri Phase 4.0 ini
+- `docs/DEVELOPMENT_PROGRESS.md` — batch Phase 4.0
+- `docs/RELEASE_AUDIT.md` — entri Phase 4.0
+- `app/Http/Controllers/UserInvitationController.php` — `saveTab()` menyertakan `progress` dan `contentReady` dalam JSON response
+- `resources/views/mockup/user/editor.blade.php` — `saveForm()` sertakan `sequence`, `progress`, `contentReady` dalam `editor:saved` event detail
+- `public/js/invitation-guide.js` — `onSaved()` terima progress dari server, sequence guard, re-render progres UI
+- `tests/Feature/GuidedBuilderProgressTest.php` — 4 test B1 baru + update test onSaved
+
+#### Dampak Database / Migration / Konfigurasi
+- Tidak ada (tidak ada migration, kolom, tabel, model, config, atau `.env` baru)
+- API contract `saveTab()` ditambah field `progress` (object) dan `contentReady` (boolean), backward-compatible
+
+#### Dokumentasi yang Diperbarui
+- `docs/CHANGELOG.md`, `docs/DEVELOPMENT_PROGRESS.md`, `docs/RELEASE_AUDIT.md`, `docs/audit/PHASE_4_0_GUIDED_BUILDER_B1_PROGRESS_REFRESH.md`
+
+#### Test
+- 4 test B1 baru (response includes progress, progress reflects saved data, failed validation returns no progress, dynamic template compatibility) — NOT RUN (terminal unresponsive)
+- 1 test diperbarui (`test_editor_saved_refreshes_status_text_only`) — NOT RUN
+- Semua test existing harus tetap lulus — NOT RUN
+
+#### Status
+- COMPLETE (implementasi B1 + dokumentasi)
+- Tidak ada commit, tidak ada push
+
+#### Risiko dan Keterbatasan
+- Terminal environment tidak responsif — tidak dapat menjalankan PHPUnit untuk verifikasi
+- Individual task completion markers hanya diperbarui setelah reload (sengaja)
+- "Lanjut" button gating mungkin belum segera akurat setelah save
+- Browser QA belum dilakukan
+
+#### Follow-up Tasks
+- Jalankan `php artisan test` di terminal stabil untuk verifikasi semua test
+- Lakukan browser QA manual untuk verifikasi progres bar setelah autosave
+
+---
+
 ### [2027-01-02] — Phase 3.8: Guided Builder Environment Recovery & Manual QA Execution
 
 #### Tujuan

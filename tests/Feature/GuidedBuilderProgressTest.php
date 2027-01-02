@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Phase 3.4 — server-authoritative Guided Builder progress evaluator.
+ * Phase 3.4 Ã¢â‚¬â€ server-authoritative Guided Builder progress evaluator.
  *
- * Covers the audit §14 task matrix, the progress formula, contentReady, the
+ * Covers the audit Ã‚Â§14 task matrix, the progress formula, contentReady, the
  * manifest contract additions and the JavaScript contract (static assertions:
  * this project ships no browser automation).
  */
@@ -262,7 +262,7 @@ class GuidedBuilderProgressTest extends TestCase
         Storage::fake('public');
         $invitation = $this->invitation();
 
-        // Never saved → not decided.
+        // Never saved Ã¢â€ â€™ not decided.
         $this->assertFalse($this->done($this->manifest($invitation), '5.1'));
 
         // `none` is a valid decision.
@@ -306,7 +306,7 @@ class GuidedBuilderProgressTest extends TestCase
         ]]]);
         $invitation->music()->create(['path' => $path, 'title' => 'Track', 'autoplay' => false]);
 
-        // No music_track_id → not a valid library selection.
+        // No music_track_id Ã¢â€ â€™ not a valid library selection.
         $this->assertFalse($this->done($this->manifest($invitation), '5.1'));
 
         $track = MusicTrack::factory()->create(['audio_path' => $path, 'is_active' => true]);
@@ -325,7 +325,7 @@ class GuidedBuilderProgressTest extends TestCase
         $invitation->galleries()->create(['path' => 'invitations/'.$invitation->id.'/media/a.jpg']);
         $this->assertTrue($this->done($this->manifest($invitation), '4.3'));
 
-        // Active subscription with quota 1 and two photos → over quota.
+        // Active subscription with quota 1 and two photos Ã¢â€ â€™ over quota.
         $package = Package::query()->create([
             'name' => 'Essential',
             'slug' => 'essential',
@@ -562,7 +562,7 @@ class GuidedBuilderProgressTest extends TestCase
             $this->makeComponent(['default' => 'Nama mempelai']),
         ]);
 
-        // No custom-fields row at all → saved ?? default = default (mirrors publish).
+        // No custom-fields row at all Ã¢â€ â€™ saved ?? default = default (mirrors publish).
         $this->assertTrue($this->done($this->manifest($invitation), 'B.1'));
 
         // An explicitly emptied saved value wins over the default and is blank.
@@ -629,6 +629,155 @@ class GuidedBuilderProgressTest extends TestCase
         $this->assertSame($expected['contentReady'], $embedded['contentReady']);
         $this->assertTrue($embedded['contentReady']);
         $this->assertStringContainsString($expected['progress']['percent'].'%', $content);
+    }
+
+    public function test_editor_saved_refreshes_status_text_only(): void
+    {
+        $code = $this->engineCode();
+        $start = (int) strpos($code, 'function onSaved(detail)');
+        $end = (int) strpos($code, 'function mayDismissFrom', $start);
+        $onSaved = substr($code, $start, $end - $start);
+
+        // B1: onSaved now applies server-evaluated progress from the save response.
+        $this->assertStringContainsString('popoverStatus =', $onSaved);
+        $this->assertStringContainsString('detail.progress', $onSaved);
+        $this->assertStringContainsString('guide.progress', $onSaved);
+        $this->assertStringContainsString('renderProgress()', $onSaved);
+        // Sequence guard prevents stale responses from overwriting newer progress.
+        $this->assertStringContainsString('lastAppliedSequence', $onSaved);
+        $this->assertStringContainsString('detail.sequence', $onSaved);
+        // Status message no longer claims a reload is required.
+        $this->assertStringNotContainsString('dimuat ulang', $onSaved);
+        // The engine still never fabricates completion state locally.
+        $this->assertSame(0, preg_match('/task\\.completed\\s*=(?!=)/', $onSaved), 'onSaved must not assign completion');
+        $this->assertStringNotContainsString('completedFlow', $onSaved);
+    }
+
+    // ---- B1: saveTab response carries progress data -------------------------
+
+    public function test_save_tab_response_includes_progress_data(): void
+    {
+        $invitation = $this->invitation();
+
+        $response = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'profil-pasangan-pengundang']), [
+                'couple' => [
+                    ['name' => 'Rani Puspita', 'nickname' => 'Rani'],
+                    ['name' => 'Dimas Prakoso', 'nickname' => 'Dimas'],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['saved' => true, 'status' => 'Tersimpan']);
+
+        $decoded = json_decode($response->getContent(), true);
+
+        $this->assertArrayHasKey('progress', $decoded, 'save response must include progress');
+        $this->assertArrayHasKey('contentReady', $decoded, 'save response must include contentReady');
+        $this->assertIsArray($decoded['progress']);
+        $this->assertIsBool($decoded['contentReady']);
+        $this->assertArrayHasKey('percent', $decoded['progress']);
+        $this->assertArrayHasKey('required', $decoded['progress']);
+        $this->assertArrayHasKey('requiredCompleted', $decoded['progress']);
+        $this->assertArrayHasKey('total', $decoded['progress']);
+    }
+
+    public function test_save_tab_progress_reflects_saved_data(): void
+    {
+        $invitation = $this->invitation();
+
+        // Before saving couple names: task 2.1 incomplete, contentReady false.
+        $before = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'profil-pasangan-pengundang']), [
+                'couple' => [
+                    ['name' => 'Rani Puspita', 'nickname' => 'Rani'],
+                    ['name' => 'Dimas Prakoso', 'nickname' => 'Dimas'],
+                ],
+            ])
+            ->assertOk();
+
+        $beforeDecoded = json_decode($before->getContent(), true);
+        $this->assertFalse($beforeDecoded['contentReady']);
+        $this->assertSame(2, $beforeDecoded['progress']['required']);
+        $this->assertSame(1, $beforeDecoded['progress']['requiredCompleted']); // 2.1 complete
+
+        // Save event: task 3.1 complete, contentReady true.
+        $after = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'susunan-acara']), [
+                'events' => [
+                    [
+                        'type' => 'Akad',
+                        'name' => 'Akad nikah',
+                        'starts_at' => now()->addMonth()->format('Y-m-d\TH:i'),
+                        'venue_name' => 'Gedung Melati',
+                    ],
+                ],
+            ])
+            ->assertOk();
+
+        $afterDecoded = json_decode($after->getContent(), true);
+        $this->assertTrue($afterDecoded['contentReady']);
+        $this->assertSame(2, $afterDecoded['progress']['requiredCompleted']);
+    }
+
+    public function test_save_tab_failed_validation_returns_no_progress(): void
+    {
+        $invitation = $this->invitation();
+
+        // Invalid slug should fail validation.
+        $response = $this->actingAs($invitation->user)
+            ->putJson(route('invitation.tab.save', [$invitation, 'seo-url']), [
+                'slug' => 'Invalid Slug',
+            ])
+            ->assertStatus(422);
+
+        $decoded = json_decode($response->getContent(), true);
+        $this->assertArrayNotHasKey('progress', $decoded);
+        $this->assertArrayNotHasKey('contentReady', $decoded);
+        $this->assertArrayHasKey('errors', $decoded);
+    }
+
+    public function test_save_tab_progress_for_dynamic_template(): void
+    {
+        $user = User::factory()->create();
+        $template = Template::factory()->create(['source_type' => 'dynamic', 'registry_key' => null]);
+        $version = TemplateVersion::create([
+            'template_id' => $template->id,
+            'version' => 1,
+            'source_path' => 'templates/dynamic/generated/test.blade.php',
+            'components' => [
+                [
+                    'key' => 'bride_name',
+                    'type' => 'text',
+                    'label' => 'Nama mempelai',
+                    'default' => '',
+                    'required' => true,
+                    'editable' => true,
+                    'active' => true,
+                    'order' => 0,
+                    'min' => null,
+                    'max' => null,
+                    'max_length' => 2000,
+                ],
+            ],
+        ]);
+        $invitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'template_version_id' => $version->id,
+        ]);
+
+        $response = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'custom-fields']), [
+                'custom_fields' => ['bride_name' => 'Rani'],
+            ])
+            ->assertOk();
+
+        $decoded = json_decode($response->getContent(), true);
+        $this->assertArrayHasKey('progress', $decoded);
+        $this->assertArrayHasKey('contentReady', $decoded);
+        // B.1 required task should be complete after saving required component.
+        $this->assertTrue($decoded['contentReady']);
+        $this->assertSame(1, $decoded['progress']['requiredCompleted']);
     }
 
     // ---- JavaScript contract (static assertions; no browser automation) -----
@@ -725,17 +874,5 @@ class GuidedBuilderProgressTest extends TestCase
         }
     }
 
-    public function test_editor_saved_refreshes_status_text_only(): void
-    {
-        $code = $this->engineCode();
-        $start = (int) strpos($code, 'function onSaved(detail)');
-        $end = (int) strpos($code, 'function mayDismissFrom', $start);
-        $onSaved = substr($code, $start, $end - $start);
-
-        $this->assertStringContainsString('popoverStatus =', $onSaved);
-        $this->assertStringContainsString('dimuat ulang', $onSaved);
-        foreach (['completed', 'percent', 'progress', 'guide.progress'] as $needle) {
-            $this->assertStringNotContainsString($needle, $onSaved, 'onSaved must not fabricate '.$needle);
-        }
-    }
 }
+

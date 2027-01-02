@@ -342,7 +342,20 @@ class UserInvitationController extends Controller
         Cache::forget('invitation.public.'.$previousSlug);
         Cache::forget('invitation.public.'.$invitation->slug);
 
-        return response()->json(['saved' => true, 'status' => 'Tersimpan']);
+        // Reload with fresh relations so progress evaluation reflects the saved data.
+        $invitation = Invitation::query()
+            ->with(['contents', 'events', 'stories', 'galleries', 'music', 'giftAccounts', 'templateVersion', 'template'])
+            ->findOrFail($invitation->id);
+
+        $visualSchema = $visualConfigurations->configurationForInvitation($invitation);
+        $guide = GuidedBuilderManifest::for($invitation, $visualSchema);
+
+        return response()->json([
+            'saved' => true,
+            'status' => 'Tersimpan',
+            'progress' => $guide['progress'],
+            'contentReady' => $guide['contentReady'],
+        ]);
     }
 
     private function saveContent(Invitation $invitation, string $tab, array $data): void

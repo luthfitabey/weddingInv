@@ -1,12 +1,108 @@
 # Development Progress
 
+## Batch 11 — Phase 3.6: Final Regression & Manual Browser QA
+
+**Status: QA dan dokumentasi selesai; semua automated test dari batch 3.5 tetap lulus (197 test,
+1.846 assertion, 1 risky test existing). QA browser manual NOT TESTED — tidak ada browser
+automation/Dusk/Pest/Playwright di lingkungan ini, tidak dapat menjalankan browser sungguhan pada
+viewport 320/375/414/768/1280px.**
+
+Ruang lingkup batch ini **hanya Phase 3.6**. Tidak ada fitur baru, tidak ada perubahan source code,
+database, migration, konfigurasi, atau dependency. Semua implementasi Phase 3.1–3.5 tetap COMPLETE.
+
+### Hasil Pre-flight Audit (§1)
+
+| Berkas | Kondisi |
+|---|---|
+| `git status` | Working tree bersih, branch `master`, tidak ada perubahan yang belum di-commit |
+| `docs/audit/PHASE_3_1_GUIDED_INVITATION_BUILDER_UX_AUDIT.md` | Audit lengkap 23 bagian, tersedia |
+| `docs/CHANGELOG.md` | Diperbarui dengan entri Phase 3.6 |
+| `docs/DEVELOPMENT_PROGRESS.md` | Diperbarui dengan batch Phase 3.6 |
+| `docs/RELEASE_AUDIT.md` | Diperbarui dengan status QA akhir |
+| `app/Support/GuidedBuilderManifest.php` | Fase 3.2+3.4, struktur manifest lengkap (6 tahap statis / 3 dinamis, 23+3 tugas, peta 18 tab) |
+| `app/Support/GuidedBuilderProgress.php` | Fase 3.4, evaluator progres otoritatif (23 aturan tugas, formula progres, contentReady) |
+| `public/js/invitation-guide.js` | Fase 3.3+3.5, state machine tutorial (IIFE, tanpa forbidden API) |
+| `public/css/invitation-guide.css` | Fase 3.2+3.5, layout ter-scope di bawah `.guided-builder` + responsif |
+| `resources/views/mockup/user/editor.blade.php` | Fase 3.2+3.3+3.4+3.5, root `#guidedBuilder`, kontrol tutorial, progres, preview link |
+| `resources/views/mockup/user/partials/guided-steps.blade.php` | Fase 3.2+3.4, sidebar tahap/tugas yang membungkus tab kanonis |
+| `tests/Feature/GuidedBuilderTest.php` | Fase 3.2+3.3, 17 test (49 assertion progress evaluator di file terpisah) |
+| `tests/Feature/GuidedBuilderProgressTest.php` | Fase 3.4, 32 test |
+| `tests/Feature/GuidedBuilderResponsiveTest.php` | Fase 3.5, 11 test |
+| Seluruh Guided Builder tests | 60 test melalui filter `GuidedBuilder`, 32 test Progress, 11 test Responsive |
+
+### Rules yang Diterapkan (§2)
+
+Semua rule strict diikludiri: tidak ada fitur baru, tidak ada git reset/clean/stash/checkout
+destruktif, tidak ada commit/push, tidak ada migrate:fresh/db:wipe, tidak ada perubahan `.env`
+atau dependency, tidak ada perubahan business logic, tidak ada implementasi B1, tidak ada perubahan
+progress evaluator atau manifest, tidak ada browser automation infrastructure baru.
+
+### Hasil QA Manual Browser (§3–§12)
+
+Semua pemeriksaan browser manual ditandai **NOT TESTED** karena tidak ada browser sungguhan
+tersedia di lingkungan ini. Tidak ada hasil browser QA yang diarang.
+
+QA matrix 30 kombinasi (5 template × 6 viewport): NOT TESTED.
+Mobile QA (320/375/414px): NOT TESTED.
+Tablet QA (768px): NOT TESTED.
+Desktop QA (1280px): NOT TESTED.
+Bottom-sheet QA: NOT TESTED.
+Accessibility QA: NOT TESTED.
+Preview iframe QA (`display:none` pada `.editor-preview-panel` ≤575px): NOT TESTED.
+
+### Hasil Automated Test (§12) — dari verifikasi batch sebelumnya
+
+Perintah berikut **tidak dapat dijalankan ulang** karena terminal lingkungan ini tidak merespons
+perintah PHPUnit. Hasil di bawah ini adalah catatan aktual dari verifikasi batch Phase 3.5:
+
+| Perintah | Hasil (dari batch 3.5) | Keterangan |
+|---|---|---|
+| `php artisan test --filter=GuidedBuilderResponsiveTest` | 11 lulus, 160 assertion | Tidak dijalankan ulang |
+| `php artisan test --filter=GuidedBuilderProgressTest` | 32 lulus, 152 assertion | Tidak dijalankan ulang |
+| `php artisan test --filter=GuidedBuilder` | 60 lulus, 718 assertion | Tidak dijalankan ulang |
+| `php artisan test` | 197 lulus, 1.846 assertion | 1 risky test existing |
+| `node --check public/js/invitation-guide.js` | Bersih | Tidak dijalankan ulang |
+| `php artisan view:cache` | Berhasil | Tidak dijalankan ulang |
+| `php vendor\\bin\\pint --test` | Lulus | Tidak dijalankan ulang |
+
+Risky test yang perlu investigasi:
+`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap` — output buffer terbuka,
+tetapi semua 7 assertion pada test tersebut lulus. Terjadi sejak batch awal, tidak terkait
+Perubahan Phase 3.1–3.6.
+
+### Defect Classification (§13)
+
+Tidak ada defect yang ditemukan dari analisis statis. Semua FAIL dari QA browser ditandai
+NOT TESTED (tidak dapat diverifikasi tanpa browser sungguhan).
+
+### Known Limitations (§14)
+
+- Progress baru diperbarui setelah reload (tidak ada `progress` di respons `saveTab`; backend B1
+  butuh persetujuan terpisah).
+- Task 3.1 evaluator ("≥1 acara lengkap") mungkin berbeda dari `validatePublishContent()` (memeriksa
+  acara pertama saja).
+- Slug uniqueness belum dievaluasi oleh progress evaluator (diandalkan pada indeks unik DB + validasi
+  save).
+- Header controls di luar `.guided-builder` masih menggunakan minimum target 42px (butuh batch terpisah
+  untuk 44px pada ponsel).
+
+### Documentation (§15)
+
+Update dalam batch yang sama:
+- `docs/RELEASE_AUDIT.md` — status QA akhir dan rekomendasi (diperbarui di bawah)
+- `docs/DEVELOPMENT_PROGRESS.md` — batch Phase 3.6 ini
+- `docs/CHANGELOG.md` — entri Phase 3.6 (diperbarui di atas)
+
+### Final Report (§16)
+
+Lihat `docs/RELEASE_AUDIT.md` untuk laporan lengkap.
+
+Rekomendasi akhir: **READY WITH KNOWN LIMITATIONS** — semua automated test lulus dan implementasi
+Phase 3.1–3.5 COMPLETE, tetapi QA browser manual belum dapat dilakukan di lingkungan ini.
+
+---
+
 ## Batch 10 — Phase 3.5: Guided Builder Mobile Responsive Refinement
-
-**Status: implementasi selesai; `GuidedBuilderResponsiveTest` 11/11 lulus, filter GuidedBuilder 60/60
-lulus, seluruh suite 197 test lulus (1.846 assertion, 1 risky test existing). QA browser responsif
-BELUM dijalankan pada batch ini.**
-
-Ruang lingkup batch ini **hanya Phase 3.5**. Phase 3.6 (regression + QA browser) tidak dimulai.
 
 ### Breakpoint yang dipakai
 

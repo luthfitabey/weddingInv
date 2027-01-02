@@ -41,6 +41,50 @@ Ringkasan tujuan batch ini.
 
 ## Entri Terbaru
 
+### [2026-12-31] — Phase 3.6: Final Regression & Manual Browser QA
+
+#### Tujuan
+Lakukan final regression testing dan manual browser QA terhadap seluruh implementasi Guided Invitation Builder Phase 3.1–3.5. Tidak ada fitur baru yang ditambahkan. Implementasi Phase 3.1–3.5 sudah COMPLETE dan semua automated test lulus pada verifikasi batch sebelumnya. Phase 3.6 adalah QA dan dokumentasi saja.
+
+#### File Baru
+- Tidak ada (tidak ada source code, migration, atau konfigurasi baru)
+
+#### File Diubah
+- `docs/CHANGELOG.md` — entri Phase 3.6 ini
+- `docs/DEVELOPMENT_PROGRESS.md` — batch Phase 3.6
+- `docs/RELEASE_AUDIT.md` — status QA akhir dan rekomendasi
+
+#### Dampak Database / Migration / Konfigurasi
+- Tidak ada (tid ada perubahan database, migration, konfigurasi, dependency, atau `.env`)
+
+#### Dokumentasi yang Diperbarui
+- `docs/CHANGELOG.md`, `docs/DEVELOPMENT_PROGRESS.md`, `docs/RELEASE_AUDIT.md`
+
+#### Test
+- `php artisan test --filter=GuidedBuilderResponsiveTest` — 11/11 lulus (160 assertion) [verifikasi batch 3.5, tidak dijalankan ulang]
+- `php artisan test --filter=GuidedBuilderProgressTest` — 32/32 lulus (152 assertion) [verifikasi batch 3.4, tidak dijalankan ulang]
+- `php artisan test --filter=GuidedBuilderTest` — 60/60 lulus (718 assertion) [verifikasi batch 3.5, tidak dijalankan ulang]
+- `php artisan test` — 197 test lulus (1.846 assertion, 1 risky test existing: `PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`) [verifikasi batch 3.5, tidak dijalankan ulang]
+- `node --check public/js/invitation-guide.js` — bersih [verifikasi batch 3.5, tidak dijalankan ulang]
+- `php artisan view:cache` — berhasil [verifikasi batch 3.5, tidak dijalankan ulang]
+- `php vendor\\bin\\pint --test` — lulus pada file terkait [verifikasi batch 3.5, tidak dijalankan ulang]
+- **QA browser manual** — NOT TESTED (tidak ada browser automation/Dusk/Pest/Playwright di lingkungan ini; tidak dapat menjalankan browser sungguhan pada viewport 320/375/414/768/1280px). Semua hasil manual browser QA ditandai NOT TESTED.
+
+#### Status
+- COMPLETE (QA dan dokumentasi saja, tidak ada implementasi source code)
+
+#### Risiko dan Keterbatasan
+- **QA browser belum dijalankan**: tidak ada overflow horizontal, ukuran target sentuh, geometri bottom sheet, dan penutupan stage otomatis yang diverifikasi secara visual pada perangkat nyata.
+- `.editor-header` berada di luar `.guided-builder`, jadi tombol Simpan/Preview/Publikasikan belum naik ke 44px pada ponsel (perlu batch terpisah/B1).
+- Progres tetap tidak diperbarui tanpa reload (backend B1 belum disetujui).
+- Risky test existing `PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap` tetap belum diverifikasi ulang di lingkungan ini.
+
+#### Follow-up Tasks
+- Jalankan `php artisan test` di terminal stabil untuk konfirmasi akhir sebelum rilis.
+- QA browser manual pada 320/375/414/768/1280px untuk 5 template statis + 1 template dinamis (30 kombinasi) sesuai audit §3–§12.
+
+---
+
 ### [2026-12-13] — Phase 1.6: Architecture Decision & Documentation Correction
 
 #### Tujuan

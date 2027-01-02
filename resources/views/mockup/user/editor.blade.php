@@ -895,6 +895,7 @@
                         sequence: mySequence,
                         progress: result.progress ?? null,
                         contentReady: result.contentReady ?? null,
+                        taskCompletion: result.taskCompletion ?? null,
                     },
                 }));
                 return true;

@@ -350,11 +350,18 @@ class UserInvitationController extends Controller
         $visualSchema = $visualConfigurations->configurationForInvitation($invitation);
         $guide = GuidedBuilderManifest::for($invitation, $visualSchema);
 
+        // Task completion states: authoritative server-evaluated { taskId => bool }.
+        $taskCompletion = [];
+        foreach ($guide['tasks'] as $task) {
+            $taskCompletion[$task['id']] = ($task['completed'] ?? false) === true;
+        }
+
         return response()->json([
             'saved' => true,
             'status' => 'Tersimpan',
             'progress' => $guide['progress'],
             'contentReady' => $guide['contentReady'],
+            'taskCompletion' => $taskCompletion,
         ]);
     }
 

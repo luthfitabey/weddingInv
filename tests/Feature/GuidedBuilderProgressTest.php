@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Phase 3.4 Ã¢â‚¬â€ server-authoritative Guided Builder progress evaluator.
+ * Phase 3.4 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â server-authoritative Guided Builder progress evaluator.
  *
- * Covers the audit Ã‚Â§14 task matrix, the progress formula, contentReady, the
+ * Covers the audit Ãƒâ€šÃ‚Â§14 task matrix, the progress formula, contentReady, the
  * manifest contract additions and the JavaScript contract (static assertions:
  * this project ships no browser automation).
  */
@@ -262,7 +262,7 @@ class GuidedBuilderProgressTest extends TestCase
         Storage::fake('public');
         $invitation = $this->invitation();
 
-        // Never saved Ã¢â€ â€™ not decided.
+        // Never saved ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ not decided.
         $this->assertFalse($this->done($this->manifest($invitation), '5.1'));
 
         // `none` is a valid decision.
@@ -306,7 +306,7 @@ class GuidedBuilderProgressTest extends TestCase
         ]]]);
         $invitation->music()->create(['path' => $path, 'title' => 'Track', 'autoplay' => false]);
 
-        // No music_track_id Ã¢â€ â€™ not a valid library selection.
+        // No music_track_id ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ not a valid library selection.
         $this->assertFalse($this->done($this->manifest($invitation), '5.1'));
 
         $track = MusicTrack::factory()->create(['audio_path' => $path, 'is_active' => true]);
@@ -325,7 +325,7 @@ class GuidedBuilderProgressTest extends TestCase
         $invitation->galleries()->create(['path' => 'invitations/'.$invitation->id.'/media/a.jpg']);
         $this->assertTrue($this->done($this->manifest($invitation), '4.3'));
 
-        // Active subscription with quota 1 and two photos Ã¢â€ â€™ over quota.
+        // Active subscription with quota 1 and two photos ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ over quota.
         $package = Package::query()->create([
             'name' => 'Essential',
             'slug' => 'essential',
@@ -562,7 +562,7 @@ class GuidedBuilderProgressTest extends TestCase
             $this->makeComponent(['default' => 'Nama mempelai']),
         ]);
 
-        // No custom-fields row at all Ã¢â€ â€™ saved ?? default = default (mirrors publish).
+        // No custom-fields row at all ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ saved ?? default = default (mirrors publish).
         $this->assertTrue($this->done($this->manifest($invitation), 'B.1'));
 
         // An explicitly emptied saved value wins over the default and is blank.
@@ -648,8 +648,12 @@ class GuidedBuilderProgressTest extends TestCase
         $this->assertStringContainsString('detail.sequence', $onSaved);
         // Status message no longer claims a reload is required.
         $this->assertStringNotContainsString('dimuat ulang', $onSaved);
-        // The engine still never fabricates completion state locally.
-        $this->assertSame(0, preg_match('/task\\.completed\\s*=(?!=)/', $onSaved), 'onSaved must not assign completion');
+        // Phase 4.1: onSaved applies server-provided taskCompletion to guide.tasks.
+        // The assignment must come from detail.taskCompletion, never from local calculation.
+        $this->assertStringContainsString('detail.taskCompletion', $onSaved);
+        $this->assertStringContainsString('task.completed = detail.taskCompletion[taskId] === true', $onSaved);
+        // No local completion calculation: no bare true/false assignment.
+        $this->assertSame(0, preg_match('/task\\.completed\\s*=\s*(true|false)/', $onSaved), 'onSaved must not assign literal completion');
         $this->assertStringNotContainsString('completedFlow', $onSaved);
     }
 
@@ -780,6 +784,183 @@ class GuidedBuilderProgressTest extends TestCase
         $this->assertSame(1, $decoded['progress']['requiredCompleted']);
     }
 
+    public function test_save_tab_response_includes_task_completion(): void
+    {
+        $invitation = $this->invitation();
+
+        $response = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'profil-pasangan-pengundang']), [
+                'couple' => [
+                    ['name' => 'Rani Puspita', 'nickname' => 'Rani'],
+                    ['name' => 'Dimas Prakoso', 'nickname' => 'Dimas'],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['saved' => true, 'status' => 'Tersimpan']);
+
+        $decoded = json_decode($response->getContent(), true);
+
+        $this->assertArrayHasKey('taskCompletion', $decoded, 'save response must include taskCompletion');
+        $this->assertIsArray($decoded['taskCompletion']);
+
+        $manifest = GuidedBuilderManifest::for($this->fresh($invitation));
+        $manifestTaskIds = array_column($manifest['tasks'], 'id');
+        $responseTaskIds = array_keys($decoded['taskCompletion']);
+        $this->assertSame(count($manifestTaskIds), count($responseTaskIds));
+        foreach ($manifestTaskIds as $taskId) {
+            $this->assertArrayHasKey($taskId, $decoded['taskCompletion'], 'taskCompletion must include ' . $taskId);
+            $this->assertIsBool($decoded['taskCompletion'][$taskId], 'taskCompletion[' . $taskId . '] must be boolean');
+        }
+    }
+
+    public function test_save_tab_task_completion_reflects_saved_data(): void
+    {
+        $invitation = $this->invitation();
+
+        $before = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'profil-pasangan-pengundang']), [
+                'couple' => [
+                    ['name' => 'Rani Puspita', 'nickname' => 'Rani'],
+                    ['name' => 'Dimas Prakoso', 'nickname' => 'Dimas'],
+                ],
+            ])
+            ->assertOk();
+
+        $beforeDecoded = json_decode($before->getContent(), true);
+        $this->assertTrue($beforeDecoded['taskCompletion']['2.1'], '2.1 should be complete after couple names saved');
+        $this->assertFalse($beforeDecoded['taskCompletion']['3.1'], '3.1 should be incomplete before event saved');
+
+        $after = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'susunan-acara']), [
+                'events' => [
+                    [
+                        'type' => 'Akad',
+                        'name' => 'Akad nikah',
+                        'starts_at' => now()->addMonth()->format('Y-m-d\TH:i'),
+                        'venue_name' => 'Gedung Melati',
+                    ],
+                ],
+            ])
+            ->assertOk();
+
+        $afterDecoded = json_decode($after->getContent(), true);
+        $this->assertTrue($afterDecoded['taskCompletion']['3.1'], '3.1 should be complete after event saved');
+    }
+
+    public function test_save_tab_incomplete_task_remains_incomplete(): void
+    {
+        $invitation = $this->invitation();
+
+        $response = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'seo-url']), [
+                'slug' => 'undangan-rani-dimas',
+            ])
+            ->assertOk();
+
+        $decoded = json_decode($response->getContent(), true);
+        $this->assertFalse($decoded['taskCompletion']['2.1'], '2.1 should remain incomplete without couple names');
+        $this->assertTrue($decoded['taskCompletion']['6.1'], '6.1 should be complete with valid slug');
+    }
+
+    public function test_save_tab_failed_validation_returns_no_task_completion(): void
+    {
+        $invitation = $this->invitation();
+
+        $response = $this->actingAs($invitation->user)
+            ->putJson(route('invitation.tab.save', [$invitation, 'seo-url']), [
+                'slug' => 'Invalid Slug',
+            ])
+            ->assertStatus(422);
+
+        $decoded = json_decode($response->getContent(), true);
+        $this->assertArrayNotHasKey('taskCompletion', $decoded);
+        $this->assertArrayHasKey('errors', $decoded);
+    }
+
+    public function test_save_tab_task_completion_for_dynamic_template(): void
+    {
+        $user = User::factory()->create();
+        $template = Template::factory()->create(['source_type' => 'dynamic', 'registry_key' => null]);
+        $version = TemplateVersion::create([
+            'template_id' => $template->id,
+            'version' => 1,
+            'source_path' => 'templates/dynamic/generated/test.blade.php',
+            'components' => [
+                [
+                    'key' => 'bride_name',
+                    'type' => 'text',
+                    'label' => 'Nama mempelai',
+                    'default' => '',
+                    'required' => true,
+                    'editable' => true,
+                    'active' => true,
+                    'order' => 0,
+                    'min' => null,
+                    'max' => null,
+                    'max_length' => 2000,
+                ],
+            ],
+        ]);
+        $invitation = Invitation::factory()->create([
+            'user_id' => $user->id,
+            'template_id' => $template->id,
+            'template_version_id' => $version->id,
+        ]);
+
+        // Initial state via manifest: B.1 incomplete (no saved data yet).
+        $manifest = GuidedBuilderManifest::for($this->fresh($invitation));
+        $this->assertFalse($this->done($manifest, 'B.1'), 'B.1 should be incomplete before saving');
+
+        // Save valid required component: B.1 becomes complete.
+        $response = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'custom-fields']), [
+                'custom_fields' => ['bride_name' => 'Rani'],
+            ])
+            ->assertOk();
+
+        $decoded = json_decode($response->getContent(), true);
+        $this->assertTrue($decoded['taskCompletion']['B.1'], 'B.1 should be complete after required component saved');
+    }
+
+    public function test_save_tab_optional_and_inactive_components_not_forced_complete(): void
+    {
+        $invitation = $this->invitation();
+
+        $response = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'quote']), [
+                'quote' => 'Cinta adalah sabar.',
+                'quote_author' => 'Anonim',
+            ])
+            ->assertOk();
+
+        $decoded = json_decode($response->getContent(), true);
+        $this->assertTrue($decoded['taskCompletion']['2.6'], '2.6 (optional quote) should be complete');
+        $this->assertFalse($decoded['taskCompletion']['2.1'], '2.1 required should remain incomplete');
+        $this->assertFalse($decoded['taskCompletion']['3.1'], '3.1 required should remain incomplete');
+    }
+
+    public function test_save_tab_progress_and_contentReady_unchanged(): void
+    {
+        $invitation = $this->invitation();
+
+        $response = $this->actingAs($invitation->user)
+            ->put(route('invitation.tab.save', [$invitation, 'profil-pasangan-pengundang']), [
+                'couple' => [
+                    ['name' => 'Rani Puspita', 'nickname' => 'Rani'],
+                    ['name' => 'Dimas Prakoso', 'nickname' => 'Dimas'],
+                ],
+            ])
+            ->assertOk();
+
+        $decoded = json_decode($response->getContent(), true);
+        $this->assertArrayHasKey('progress', $decoded);
+        $this->assertArrayHasKey('contentReady', $decoded);
+        $this->assertIsArray($decoded['progress']);
+        $this->assertIsBool($decoded['contentReady']);
+        $this->assertArrayHasKey('percent', $decoded['progress']);
+        $this->assertArrayHasKey('requiredCompleted', $decoded['progress']);
+    }
+
     // ---- JavaScript contract (static assertions; no browser automation) -----
 
     private function engineCode(): string
@@ -797,8 +978,10 @@ class GuidedBuilderProgressTest extends TestCase
         // Completion comes from the manifest payload only.
         $this->assertStringContainsString('completed: task.completed === true', $code);
         $this->assertStringContainsString('function taskCompleted(taskId)', $code);
-        // No assignment to a completion flag; only the read-only mapping exists.
-        $this->assertSame(0, preg_match('/task\.completed\s*=(?!=)/', $code));
+        // Phase 4.1: completion is assigned from server-provided detail.taskCompletion only.
+        // No local calculation or literal completion assignment exists.
+        $this->assertStringContainsString('task.completed = detail.taskCompletion[taskId] === true', $code);
+        $this->assertSame(0, preg_match('/task\\.completed\\s*=\\s*(true|false)/', $code), 'engine must not assign literal completion');
         $this->assertStringNotContainsString('completedFlow', $code);
 
         // Progress values are read from guide.progress, never calculated.

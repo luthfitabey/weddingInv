@@ -785,6 +785,22 @@
             renderProgress();
         }
 
+        // Phase 4.1: synchronize authoritative task completion states from the
+        // server so checkmarks, the "Lanjut" gate and popover stay current.
+        if (detail.taskCompletion && isPlainObject(detail.taskCompletion)) {
+            Object.keys(detail.taskCompletion).forEach(function (taskId) {
+                var task = taskById(taskId);
+                if (!task) return;
+                task.completed = detail.taskCompletion[taskId] === true;
+            });
+        }
+
+        // Re-render everything that depends on completion state: progress bar,
+        // task checkmarks, active step presentation and "Lanjut" button gate.
+        renderProgress();
+        renderActiveTask();
+        if (popover && !popover.hidden) renderPopover();
+
         popoverStatus = task.tab && tab === task.tab
             ? 'Perubahan pada bagian ini tersimpan. Progres diperbarui.'
             : 'Perubahan tersimpan. Progres diperbarui.';

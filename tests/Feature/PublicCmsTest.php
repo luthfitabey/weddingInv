@@ -219,24 +219,33 @@ class PublicCmsTest extends TestCase
             ->assertDontSee('<loc>'.url('/privacy').'</loc>', false);
     }
 
-    public function test_published_legal_pages_render_and_are_in_sitemap(): void
-    {
-        foreach (['terms' => 'Naskah syarat yang disetujui.', 'privacy' => 'Naskah privasi yang disetujui.'] as $slug => $content) {
-            Page::query()->create([
-                'title' => $slug === 'terms' ? 'Syarat' : 'Privasi',
-                'slug' => $slug,
-                'content' => $content,
-                'is_published' => true,
-            ]);
-        }
-
-        $this->get('/terms')->assertOk()->assertSee('Naskah syarat yang disetujui.');
-        $this->get('/privacy')->assertOk()->assertSee('Naskah privasi yang disetujui.');
-        $this->get('/sitemap.xml')
-            ->assertOk()
-            ->assertSee('<loc>'.url('/terms').'</loc>', false)
-            ->assertSee('<loc>'.url('/privacy').'</loc>', false);
+public function test_published_legal_pages_render_and_are_in_sitemap(): void
+{
+    foreach ([
+        'terms' => 'Naskah syarat yang disetujui.',
+        'privacy' => 'Naskah privasi yang disetujui.',
+    ] as $slug => $content) {
+        Page::query()->create([
+            'title' => $slug === 'terms' ? 'Syarat' : 'Privasi',
+            'slug' => $slug,
+            'content' => $content,
+            'is_published' => true,
+        ]);
     }
+
+    $this->get('/terms')
+        ->assertOk()
+        ->assertSee('Naskah syarat yang disetujui.');
+
+    $this->get('/privacy')
+        ->assertOk()
+        ->assertSee('Naskah privasi yang disetujui.');
+
+    $this->get('/sitemap.xml')
+        ->assertOk()
+        ->assertSee('<loc>'.url('/terms').'</loc>', false)
+        ->assertSee('<loc>'.url('/privacy').'</loc>', false);
+}
 
     public function test_template_detail_links_to_existing_preview_and_purchase_and_preserves_guest_intent(): void
     {

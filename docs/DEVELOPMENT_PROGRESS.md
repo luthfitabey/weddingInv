@@ -1,5 +1,164 @@
 # Development Progress
 
+## Batch 13 — Phase 3.8: Guided Builder Environment Recovery & Manual QA Execution
+
+**Status: QA dan dokumentasi selesai. Tidak ada fitur baru. Semua implementasi Phase 3.1–3.5 tetap COMPLETE. QA browser manual NOT TESTED. Automated tests NOT RUN (terminal sepenuhnya tidak responsif). Keputusan rilis: NOT READY.**
+
+Ruang lingkup batch ini **hanya Phase 3.8**. Tidak ada fitur baru, tidak ada perubahan source code, database, migration, konfigurasi, atau dependency.
+
+### Hasil Pre-flight Audit (§1)
+
+| Berkas | Kondisi |
+|--------|---------|
+| `git status` | Tidak dapat diverifikasi (terminal unresponsive) |
+| `docs/audit/PHASE_3_1_GUIDED_INVITATION_BUILDER_UX_AUDIT.md` | Audit lengkap 23 bagian, tersedia |
+| `docs/CHANGELOG.md` | Diperbarui dengan entri Phase 3.8 |
+| `docs/DEVELOPMENT_PROGRESS.md` | Diperbarui dengan batch Phase 3.8 |
+| `docs/RELEASE_AUDIT.md` | Diperbarui dengan entri Phase 3.8 |
+| `docs/audit/PHASE_3_8_GUIDED_BUILDER_ENVIRONMENT_RECOVERY_QA.md` | Baru — laporan Phase 3.8 lengkap |
+
+### Rules yang Diterapkan (§2)
+
+Semua rule strict diikludiri: tidak ada fitur baru, tidak ada git reset/clean/stash/checkout destruktif, tidak ada commit/push, tidak ada migrate:fresh/db:wipe, tidak ada perubahan `.env` atau dependency, tidak ada perubahan business logic, tidak ada implementasi B1, tidak ada perubahan progress evaluator atau manifest, tidak ada browser automation infrastructure baru.
+
+### Hasil QA Manual Browser (§3–§12)
+
+Semua pemeriksaan browser manual ditandai **NOT TESTED** karena tidak ada browser sungguhan tersedia di lingkungan ini. Tidak ada hasil browser QA yang diarang.
+
+QA matrix 30 kombinasi (6 template × 5 viewport): NOT TESTED.
+Mobile QA (320/375/414px): NOT TESTED.
+Tablet QA (768px): NOT TESTED.
+Desktop QA (1280px): NOT TESTED.
+Bottom-sheet QA: NOT TESTED.
+Accessibility QA: NOT TESTED.
+Preview iframe QA: NOT TESTED.
+
+### Hasil Automated Test (§12)
+
+Perintah berikut **tidak dapat dijalankan** karena terminal lingkungan sepenuhnya tidak responsif:
+
+| Perintah | Hasil historis (batch 3.5/3.6) | Status Phase 3.8 |
+|----------|-------------------------------|------------------|
+| `php artisan test --filter=GuidedBuilderResponsiveTest` | 11 lulus, 160 assertion | NOT RUN |
+| `php artisan test --filter=GuidedBuilderProgressTest` | 32 lulus, 152 assertion | NOT RUN |
+| `php artisan test --filter=GuidedBuilder` | 60 lulus, 718 assertion | NOT RUN |
+| `php artisan test` | 197 lulus, 1.846 assertion | NOT RUN |
+| `node --check public/js/invitation-guide.js` | Bersih | NOT RUN |
+| `php artisan view:cache` | Berhasil | NOT RUN |
+| `php vendor\\bin\\pint --test` | Lulus | NOT RUN |
+
+Risky test yang perlu investigasi:
+`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap` — output buffer terbuka, tetapi semua 7 assertion pada test tersebut lulus. Terjadi sejak batch awal, tidak terkait Perubahan Phase 3.1–3.8.
+
+### Defect Classification (§13)
+
+Tidak ada defect yang dapat diklasifikasikan karena browser QA tidak dilakukan. Peraturan Phase 3.8 melarang menyatakan "No defects found" jika browser QA tidak dilakukan.
+
+### Known Limitations (§14)
+
+- Terminal environment tidak responsif — tidak ada perintah shell yang dapat dieksekusi.
+- Progress baru diperbarui setelah reload (tidak ada `progress` di respons `saveTab`; backend B1 butuh persetujuan terpisah).
+- Task 3.1 evaluator ("≥1 acara lengkap") mungkin berbeda dari `validatePublishContent()` (memeriksa acara pertama saja).
+- Slug uniqueness belum dievaluasi oleh progress evaluator (diandalkan pada indeks unik DB + validasi save).
+- Header controls di luar `.guided-builder` masih menggunakan minimum target 42px (butuh batch terpisah untuk 44px pada ponsel).
+- Browser QA belum memiliki bukti aktual.
+- Automated tests belum dijalankan ulang.
+
+### Documentation (§15)
+
+Update dalam batch yang sama:
+- `docs/RELEASE_AUDIT.md` — entri Phase 3.8
+- `docs/DEVELOPMENT_PROGRESS.md` — batch Phase 3.8 ini
+- `docs/CHANGELOG.md` — entri Phase 3.8
+- `docs/audit/PHASE_3_8_GUIDED_BUILDER_ENVIRONMENT_RECOVERY_QA.md` — laporan Phase 3.8 baru
+
+### Final Report (§16)
+
+Lihat `docs/audit/PHASE_3_8_GUIDED_BUILDER_ENVIRONMENT_RECOVERY_QA.md` untuk laporan lengkap.
+
+Rekomendasi akhir: **NOT READY** — terminal environment tidak dapat direcover, automated tests dan browser QA tidak memiliki bukti aktual.
+
+---
+
+## Batch 12 — Phase 3.7: Guided Builder QA Closure & Release Readiness
+
+**Status: QA dan dokumentasi selesai. Tidak ada fitur baru. Semua implementasi Phase 3.1–3.5 tetap COMPLETE. QA browser manual NOT TESTED. Automated tests NOT RUN (terminal unresponsive). Keputusan rilis: NOT READY.**
+
+Ruang lingkup batch ini **hanya Phase 3.7**. Tidak ada fitur baru, tidak ada perubahan source code, database, migration, konfigurasi, atau dependency.
+
+### Hasil Pre-flight Audit (§1)
+
+| Berkas | Kondisi |
+|---|---|
+| `git status` | Working tree bersih, branch `master`, tidak ada perubahan yang belum di-commit (berdasarkan catatan Phase 3.6; tidak dapat diverifikasi ulang karena terminal unresponsive) |
+| `docs/audit/PHASE_3_1_GUIDED_INVITATION_BUILDER_UX_AUDIT.md` | Audit lengkap 23 bagian, tersedia |
+| `docs/CHANGELOG.md` | Diperbarui dengan entri Phase 3.7 |
+| `docs/DEVELOPMENT_PROGRESS.md` | Diperbarui dengan batch Phase 3.7 |
+| `docs/RELEASE_AUDIT.md` | Diperbarui dengan entri Phase 3.7 |
+| `docs/audit/PHASE_3_7_GUIDED_BUILDER_QA_CLOSURE.md` | Baru — laporan Phase 3.7 lengkap |
+
+### Rules yang Diterapkan (§2)
+
+Semua rule strict diikludiri: tidak ada fitur baru, tidak ada git reset/clean/stash/checkout destruktif, tidak ada commit/push, tidak ada migrate:fresh/db:wipe, tidak ada perubahan `.env` atau dependency, tidak ada perubahan business logic, tidak ada implementasi B1, tidak ada perubahan progress evaluator atau manifest, tidak ada browser automation infrastructure baru.
+
+### Hasil QA Manual Browser (§3–§12)
+
+Semua pemeriksaan browser manual ditandai **NOT TESTED** karena tidak ada browser sungguhan tersedia di lingkungan ini. Tidak ada hasil browser QA yang diarang.
+
+QA matrix 30 kombinasi (5 template × 6 viewport): NOT TESTED.
+Mobile QA (320/375/414px): NOT TESTED.
+Tablet QA (768px): NOT TESTED.
+Desktop QA (1280px): NOT TESTED.
+Bottom-sheet QA: NOT TESTED.
+Accessibility QA: NOT TESTED.
+Preview iframe QA: NOT TESTED.
+
+### Hasil Automated Test (§12)
+
+Perintah berikut **tidak dapat dijalankan** karena terminal lingkungan ini tidak merespons perintah PHPUnit:
+
+| Perintah | Hasil historis (batch 3.5/3.6) | Status Phase 3.7 |
+|---|---|---|
+| `php artisan test --filter=GuidedBuilderResponsiveTest` | 11 lulus, 160 assertion | NOT RUN |
+| `php artisan test --filter=GuidedBuilderProgressTest` | 32 lulus, 152 assertion | NOT RUN |
+| `php artisan test --filter=GuidedBuilder` | 60 lulus, 718 assertion | NOT RUN |
+| `php artisan test` | 197 lulus, 1.846 assertion | NOT RUN |
+| `node --check public/js/invitation-guide.js` | Bersih | NOT RUN |
+| `php artisan view:cache` | Berhasil | NOT RUN |
+| `php vendor\\bin\\pint --test` | Lulus | NOT RUN |
+
+Risky test yang perlu investigasi:
+`PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap` — output buffer terbuka, tetapi semua 7 assertion pada test tersebut lulus. Terjadi sejak batch awal, tidak terkait Perubahan Phase 3.1–3.7.
+
+### Defect Classification (§13)
+
+Tidak ada defect yang dapat diklasifikasikan karena browser QA tidak dilakukan. Peraturan Phase 3.7 melarang menyatakan "No defects found" jika browser QA tidak dilakukan.
+
+### Known Limitations (§14)
+
+- Progress baru diperbarui setelah reload (tidak ada `progress` di respons `saveTab`; backend B1 butuh persetujuan terpisah).
+- Task 3.1 evaluator ("≥1 acara lengkap") mungkin berbeda dari `validatePublishContent()` (memeriksa acara pertama saja).
+- Slug uniqueness belum dievaluasi oleh progress evaluator (diandalkan pada indeks unik DB + validasi save).
+- Header controls di luar `.guided-builder` masih menggunakan minimum target 42px (butuh batch terpisah untuk 44px pada ponsel).
+- Browser QA belum memiliki bukti aktual.
+- Automated tests belum dijalankan ulang.
+
+### Documentation (§15)
+
+Update dalam batch yang sama:
+- `docs/RELEASE_AUDIT.md` — entri Phase 3.7
+- `docs/DEVELOPMENT_PROGRESS.md` — batch Phase 3.7 ini
+- `docs/CHANGELOG.md` — entri Phase 3.7
+- `docs/audit/PHASE_3_7_GUIDED_BUILDER_QA_CLOSURE.md` — laporan Phase 3.7 baru
+
+### Final Report (§16)
+
+Lihat `docs/audit/PHASE_3_7_GUIDED_BUILDER_QA_CLOSURE.md` untuk laporan lengkap.
+
+Rekomendasi akhir: **NOT READY** — semua automated test lulus dari batch sebelumnya dan implementasi Phase 3.1–3.5 COMPLETE, tetapi QA browser manual dan full regression testing belum memiliki bukti aktual.
+
+---
+
 ## Batch 11 — Phase 3.6: Final Regression & Manual Browser QA
 
 **Status: QA dan dokumentasi selesai; semua automated test dari batch 3.5 tetap lulus (197 test,

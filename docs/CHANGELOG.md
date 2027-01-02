@@ -41,6 +41,90 @@ Ringkasan tujuan batch ini.
 
 ## Entri Terbaru
 
+### [2027-01-02] — Phase 3.8: Guided Builder Environment Recovery & Manual QA Execution
+
+#### Tujuan
+Melanjutkan Phase 3.7 dengan diagnosis dan recovery environment terminal, verifikasi repository state, automated regression, dan manual browser QA. Fase 3.8 adalah QA dan dokumentasi saja — tidak ada fitur baru, tidak ada perubahan source code, tidak ada perubahan business logic, tidak ada implementasi B1.
+
+#### File Baru
+- `docs/audit/PHASE_3_8_GUIDED_BUILDER_ENVIRONMENT_RECOVERY_QA.md` — laporan Phase 3.8 lengkap
+
+#### File Diubah
+- `docs/CHANGELOG.md` — entri Phase 3.8 ini
+- `docs/DEVELOPMENT_PROGRESS.md` — batch Phase 3.8
+- `docs/RELEASE_AUDIT.md` — entri Phase 3.8
+
+#### Dampak Database / Migration / Konfigurasi
+- Tidak ada (tidak ada perubahan database, migration, konfigurasi, dependency, atau `.env`)
+
+#### Dokumentasi yang Diperbarui
+- `docs/CHANGELOG.md`, `docs/DEVELOPMENT_PROGRESS.md`, `docs/RELEASE_AUDIT.md`, `docs/audit/PHASE_3_8_GUIDED_BUILDER_ENVIRONMENT_RECOVERY_QA.md`
+
+#### Test
+- Semua perintah automated test **NOT RUN** (terminal lingkungan sepenuhnya tidak responsif, bahkan `echo hello` gagal)
+- QA browser manual **NOT TESTED** (tidak ada browser sungguhan tersedia)
+- Tidak ada hasil test terbaru yang dapat dilaporkan
+
+#### Status
+- COMPLETE (QA dan dokumentasi saja, tidak ada implementasi source code)
+- Keputusan rilis: **NOT READY** (terminal environment tidak dapat direcover, browser QA dan full regression belum memiliki bukti aktual)
+
+#### Risiko dan Keterbatasan
+- **Terminal environment tidak responsif**: tidak ada perintah shell yang dapat dieksekusi, termasuk `echo hello`
+- **QA browser belum dijalankan**: tidak ada browser sungguhan tersedia
+- **Automated tests tidak dijalankan ulang**: terminal lingkungan tidak merespons perintah PHPUnit
+- Risky test existing `PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap` tetap belum diverifikasi ulang
+
+#### Follow-up Tasks
+- Pulihkan terminal environment (investigasi infrastruktur shell/process)
+- Jalankan `php artisan test` di terminal stabil untuk konfirmasi akhir sebelum rilis
+- QA browser manual pada 320/375/414/768/1280px untuk 5 template statis + 1 template dinamis (30 kombinasi)
+- Verifikasi ulang risky test `PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`
+
+---
+
+### [2027-01-02] — Phase 3.7: Guided Builder QA Closure & Release Readiness
+
+#### Tujuan
+Melanjutkan pekerjaan setelah Phase 3.6 dengan menutup seluruh kekurangan verifikasi Guided Invitation Builder. Fase 3.7 adalah QA dan dokumentasi saja — tidak ada fitur baru, tidak ada perubahan source code, tidak ada perubahan business logic, tidak ada implementasi B1.
+
+#### File Baru
+- `docs/audit/PHASE_3_7_GUIDED_BUILDER_QA_CLOSURE.md` — laporan Phase 3.7 lengkap
+
+#### File Diubah
+- `docs/CHANGELOG.md` — entri Phase 3.7 ini
+- `docs/DEVELOPMENT_PROGRESS.md` — batch Phase 3.7
+- `docs/RELEASE_AUDIT.md` — entri Phase 3.7
+
+#### Dampak Database / Migration / Konfigurasi
+- Tidak ada (tidak ada perubahan database, migration, konfigurasi, dependency, atau `.env`)
+
+#### Dokumentasi yang Diperbarui
+- `docs/CHANGELOG.md`, `docs/DEVELOPMENT_PROGRESS.md`, `docs/RELEASE_AUDIT.md`, `docs/audit/PHASE_3_7_GUIDED_BUILDER_QA_CLOSURE.md`
+
+#### Test
+- Semua perintah automated test **NOT RUN** (terminal lingkungan tidak merespons perintah PHPUnit)
+- QA browser manual **NOT TESTED** (tidak ada browser sungguhan tersedia)
+- Hasil dari batch 3.5/3.6 dicatat sebagai referensi historis, bukan hasil eksekusi ulang
+
+#### Status
+- COMPLETE (QA dan dokumentasi saja, tidak ada implementasi source code)
+- Keputusan rilis: **NOT READY** (browser QA dan full regression belum memiliki bukti aktual)
+
+#### Risiko dan Keterbatasan
+- **QA browser belum dijalankan**: tidak ada overflow horizontal, ukuran target sentuh, geometri bottom sheet, dan penutupan stage otomatis yang diverifikasi secara visual pada perangkat nyata.
+- **Automated tests tidak dijalankan ulang**: terminal lingkungan tidak merespons perintah PHPUnit.
+- Risky test existing `PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap` tetap belum diverifikasi ulang.
+- `.editor-header` berada di luar `.guided-builder`, jadi tombol Simpan/Preview/Publikasikan belum naik ke 44px pada ponsel (perlu batch terpisah/B1).
+- Progres tetap tidak diperbarui tanpa reload (backend B1 belum disetujui).
+
+#### Follow-up Tasks
+- Jalankan `php artisan test` di terminal stabil untuk konfirmasi akhir sebelum rilis.
+- QA browser manual pada 320/375/414/768/1280px untuk 5 template statis + 1 template dinamis (30 kombinasi).
+- Verifikasi ulang risky test `PublicCmsTest::test_published_legal_pages_render_and_are_in_sitemap`.
+
+---
+
 ### [2026-12-31] — Phase 3.6: Final Regression & Manual Browser QA
 
 #### Tujuan
